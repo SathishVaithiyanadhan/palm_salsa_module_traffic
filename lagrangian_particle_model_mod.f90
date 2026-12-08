@@ -673,7 +673,8 @@
           IF ( dop_individual_ts )  THEN
              i = 1
              doprt_chr = ''
-             DO  WHILE ( data_output_pts(i) /= '' )
+             DO  WHILE ( i <= SIZE( data_output_pts ) )
+                IF ( data_output_pts(i) == '' )  EXIT
                 doprt_chr = TRIM( doprt_chr ) // ' ' // TRIM( data_output_pts(i) ) // ','
                 i = i + 1
              ENDDO

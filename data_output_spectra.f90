@@ -99,7 +99,9 @@
 !
 !--    Loop over all spectra defined by the user
        m = 1
-       DO WHILE ( data_output_sp(m) /= ' '  .AND.  m <= 10 )
+       DO WHILE ( m <= SIZE( data_output_sp ) )
+
+          IF ( data_output_sp(m) == ' ' )  EXIT
 
           SELECT CASE ( TRIM( data_output_sp(m) ) )
 

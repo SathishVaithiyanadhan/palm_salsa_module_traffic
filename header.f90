@@ -1220,7 +1220,9 @@
        do2d_xy = ''
        do2d_xz = ''
        do2d_yz = ''
-       DO  WHILE ( do2d(av,i) /= ' ' )
+       DO  WHILE ( i <= SIZE( do2d, DIM=2 ) )
+
+          IF ( do2d(av,i) == ' ' )  EXIT
 
           l = MAX( 2, LEN_TRIM( do2d(av,i) ) )
           do2d_mode = do2d(av,i)(l-1:l)
@@ -1277,7 +1279,8 @@
              coordinates = '/'
 !
 !--          Building strings with index and coordinate information of the slices
-             DO  WHILE ( section(i,1) /= -9999 )
+             DO  WHILE ( i <= SIZE( section, DIM=1 ) )
+                IF ( section(i,1) == -9999 )  EXIT
 
                 WRITE (section_chr,'(I5)')  section(i,1)
                 section_chr = ADJUSTL( section_chr )
@@ -1320,7 +1323,8 @@
              coordinates = '/'
 !
 !--          Building strings with index and coordinate information of the slices
-             DO  WHILE ( section(i,2) /= -9999 )
+             DO  WHILE ( i <= SIZE( section, DIM=1 ) )
+                IF ( section(i,2) == -9999 )  EXIT
 
                 WRITE (section_chr,'(I5)')  section(i,2)
                 section_chr = ADJUSTL( section_chr )
@@ -1359,7 +1363,8 @@
              coordinates = '/'
 !
 !--          Building strings with index and coordinate information of the slices
-             DO  WHILE ( section(i,3) /= -9999 )
+             DO  WHILE ( i <= SIZE( section, DIM=1 ) )
+                IF ( section(i,3) == -9999 )  EXIT
 
                 WRITE (section_chr,'(I5)')  section(i,3)
                 section_chr = ADJUSTL( section_chr )
@@ -1402,7 +1407,9 @@
 
        i = 1
        do3d_chr = ''
-       DO  WHILE ( do3d(av,i) /= ' ' )
+       DO  WHILE ( i <= SIZE( do3d, DIM=2 ) )
+
+          IF ( do3d(av,i) == ' ' )  EXIT
 
           do3d_chr = TRIM( do3d_chr ) // ' ' // TRIM( do3d(av,i) ) // ','
           i = i + 1
@@ -1467,7 +1474,8 @@
 
           i = 1
           domask_chr = ''
-          DO  WHILE ( domask(mid,av,i) /= ' ' )
+          DO  WHILE ( i <= SIZE( domask, DIM=3 ) )
+             IF ( domask(mid,av,i) == ' ' )  EXIT
              domask_chr = TRIM( domask_chr ) // ' ' // TRIM( domask(mid,av,i) ) // ','
              i = i + 1
           ENDDO

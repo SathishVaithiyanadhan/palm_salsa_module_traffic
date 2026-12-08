@@ -393,7 +393,8 @@
     ENDIF
 
     m = 1
-    DO WHILE ( data_output_sp(m) /= ' '  .AND.  m <= 10 )
+    DO WHILE ( m <= SIZE( data_output_sp ) )
+       IF ( data_output_sp(m) == ' ' )  EXIT
 !
 !--    Transposition from z --> x.
        IF ( INDEX( spectra_direction(m), 'x' ) /= 0 )  THEN
@@ -617,7 +618,8 @@
 !
 !-- Loop over all levels defined by the user.
     n = 1
-    DO WHILE ( comp_spectra_level(n) /= 999999  .AND.  n <= 100 )
+    DO  WHILE ( n <= SIZE( comp_spectra_level ) )
+       IF ( comp_spectra_level(n) == 999999 )  EXIT
 
        k = comp_spectra_level(n)
 
@@ -744,7 +746,8 @@
 !
 !-- Loop over all levels defined by the user.
     n = 1
-    DO WHILE ( comp_spectra_level(n) /= 999999  .AND.  n <= 100 )
+    DO  WHILE ( n <= SIZE( comp_spectra_level ) )
+       IF ( comp_spectra_level(n) == 999999 )  EXIT
 
        k = comp_spectra_level(n)
 

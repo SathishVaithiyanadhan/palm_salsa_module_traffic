@@ -533,7 +533,22 @@
 
     INTEGER(iwp), PARAMETER ::  fl_max = 500              !< maximum number of virtual-flight measurements
     INTEGER,      PARAMETER ::  mask_xyz_dimension = 100  !< limit of mask dimensions (100 points in each direction)
+!
+!-- Maximum number of masked output variables per mask and per averaging mode (0: instantaneous,
+!-- 1: time-averaged, selected by the '_av' suffix of the variable name).
+!-- This is the ONLY constant to change if more masked output variables are required: all array bounds and
+!-- loop limits in init_masks.f90, netcdf_interface_mod.f90 and modules.f90 use it consistently.
+!-- PALM's stock limit is 100, which is reached quickly when SALSA bins and chemistry are requested
+!-- together with their time-averaged counterparts. The stock code then overruns the array silently,
+!-- because the variable list is terminated by an empty string that no longer fits into the array.
+    INTEGER,      PARAMETER ::  max_entries_mask = 500    !< maximum number of masked output variables per mask
     INTEGER,      PARAMETER ::  max_masks = 300           !< maximum number of masks
+!
+!-- Capacity of the remaining output lists is controlled by the DIMENSION of the respective arrays
+!-- below (data_output, data_output_user, doav, do2d, do3d, data_output_pr, data_output_pr_user,
+!-- section_xy/xz/yz). All loops that walk these lists are bounded by SIZE( ... ) of the array, so
+!-- changing the DIMENSION here moves the limit consistently everywhere and no loop can read past
+!-- the end of a completely filled list.
     INTEGER(iwp), PARAMETER ::  var_fl_max = 20           !< maximum number of different sampling variables in virtual flight
                                                           !< measurements
     INTEGER(iwp), PARAMETER ::  varnamelength = 30        !< length of output variable names
@@ -604,21 +619,21 @@
     CHARACTER (LEN=1000) ::  debug_string = ' '                           !<.....
     CHARACTER (LEN=1000) ::  message_string = ' '                         !< dynamic string for error message output
 
-    CHARACTER (LEN=varnamelength), DIMENSION(300) ::  data_output_pr_user = ' '  !< namelist parameter
-    CHARACTER (LEN=varnamelength), DIMENSION(500) ::  data_output_pr = ' '       !< namelist parameter
-    CHARACTER (LEN=varnamelength), DIMENSION(500) ::  data_output = ' '          !< namelist parameter
-    CHARACTER (LEN=varnamelength), DIMENSION(500) ::  data_output_user = ' '     !< namelist parameter
-    CHARACTER (LEN=varnamelength), DIMENSION(500) ::  doav = ' '                 !< label array for multi-dimensional,
+    CHARACTER (LEN=varnamelength), DIMENSION(1000) ::  data_output_pr_user = ' '  !< namelist parameter
+    CHARACTER (LEN=varnamelength), DIMENSION(1000) ::  data_output_pr = ' '       !< namelist parameter
+    CHARACTER (LEN=varnamelength), DIMENSION(1000) ::  data_output = ' '          !< namelist parameter
+    CHARACTER (LEN=varnamelength), DIMENSION(1000) ::  data_output_user = ' '     !< namelist parameter
+    CHARACTER (LEN=varnamelength), DIMENSION(1000) ::  doav = ' '                 !< label array for multi-dimensional,
                                                                                  !< averaged output quantities
 
-    CHARACTER (LEN=varnamelength), DIMENSION(max_masks,100) ::  data_output_masks = ' '       !< namelist parameter
-    CHARACTER (LEN=varnamelength), DIMENSION(max_masks,100) ::  data_output_masks_user = ' '  !< namelist parameter
-    CHARACTER (LEN=varnamelength), DIMENSION(0:1,500)       ::  do2d = ' '                    !< label array for 2d output
+    CHARACTER (LEN=varnamelength), DIMENSION(max_masks,max_entries_mask) ::  data_output_masks = ' '       !< namelist parameter
+    CHARACTER (LEN=varnamelength), DIMENSION(max_masks,max_entries_mask) ::  data_output_masks_user = ' '  !< namelist parameter
+    CHARACTER (LEN=varnamelength), DIMENSION(0:1,1000)       ::  do2d = ' '                    !< label array for 2d output
                                                                                               !< quantities
-    CHARACTER (LEN=varnamelength), DIMENSION(0:1,500)       ::  do3d = ' '                    !< label array for 3d output
+    CHARACTER (LEN=varnamelength), DIMENSION(0:1,1000)       ::  do3d = ' '                    !< label array for 3d output
                                                                                               !< quantities
 
-    CHARACTER (LEN=varnamelength), DIMENSION(max_masks,0:1,100) ::  domask = ' ' !< label array for multi-dimensional,
+    CHARACTER (LEN=varnamelength), DIMENSION(max_masks,0:1,max_entries_mask) ::  domask = ' ' !< label array for multi-dimensional,
                                                                                  !< masked output quantities
 
     INTEGER(iwp) ::  abort_mode = 1                    !< abort condition (nested runs)
@@ -789,6 +804,7 @@
     LOGICAL ::  debug_output_timestep = .FALSE.                  !< namelist parameter
     LOGICAL ::  disturbance_created = .FALSE.                    !< flow disturbance imposed?
     LOGICAL ::  do2d_at_begin = .FALSE.                          !< namelist parameter
+    LOGICAL ::  domask_at_begin = .FALSE.
     LOGICAL ::  do3d_at_begin = .FALSE.                          !< namelist parameter
     LOGICAL ::  do_sum = .FALSE.                                 !< contribute to time average of profile data?
     LOGICAL ::  dp_external = .FALSE.                            !< namelist parameter
@@ -1452,8 +1468,8 @@
     INTEGER(iwp) ::  profile_columns = 2  !< number of coordinate systems on a profile plot per column
     INTEGER(iwp) ::  profile_rows = 3     !< number of coordinate systems on a profile plot per row
 
-    INTEGER(iwp) ::  dopr_index(500) = 0                !< index number of respective profile quantity
-    INTEGER(iwp) ::  dopr_initial_index(500) = 0        !< index number of initial profiles to be output
+    INTEGER(iwp) ::  dopr_index(1000) = 0                !< index number of respective profile quantity
+    INTEGER(iwp) ::  dopr_initial_index(1000) = 0        !< index number of initial profiles to be output
 
     SAVE
 

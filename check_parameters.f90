@@ -1348,18 +1348,18 @@
     DEALLOCATE( data_output_filtered )
 !
 !-- Determine the number of output profiles and check whether they are permissible
-    DO  WHILE ( data_output_pr(dopr_n+1) /= '          ' )
+    DO  WHILE ( dopr_n < SIZE( data_output_pr ) )
+!
+!--    The list is terminated by an empty string. Since a namelist array may be filled completely,
+!--    the loop must not rely on the terminating empty string alone. SIZE( data_output_pr ) is the
+!--    only limit; increase it in modules.f90 to allow for more profiles.
+       IF ( data_output_pr(dopr_n+1) == '          ' )  EXIT
 
        dopr_n = dopr_n + 1
        i = dopr_n
-
 !
-!--    Size check. Some arrays in the netcdf interface module are internally limited to 500 elements
-!--    and would need to be increased for output of more than 500 profiles.
-       IF ( dopr_n > 500 )  THEN
-          message_string = 'output of more than 500 profiles requested'
-          CALL message( 'check_parameters', 'PAC0109', 1, 2, 0, 6, 0 )
-       ENDIF
+!--    Note: the former hard-coded abort for "more than 500 profiles" has been removed. Since the
+!--    loop above cannot leave the array bounds, dopr_n can never exceed SIZE( data_output_pr ).
 
 !
 !--    Determine internal profile number (for hom, homs) and store height levels
@@ -1936,12 +1936,14 @@
 !-- Append user-defined data output variables to the standard data output
     IF ( data_output_user(1) /= ' ' )  THEN
        i = 1
-       DO  WHILE ( data_output(i) /= ' '  .AND.  i <= 500 )
+       DO  WHILE ( i <= SIZE( data_output ) )
+          IF ( data_output(i) == ' ' )  EXIT
           i = i + 1
        ENDDO
        j = 1
-       DO  WHILE ( data_output_user(j) /= ' '  .AND.  j <= 500 )
-          IF ( i > 500 )  THEN
+       DO  WHILE ( j <= SIZE( data_output_user ) )
+          IF ( data_output_user(j) == ' ' )  EXIT
+          IF ( i > SIZE( data_output ) )  THEN
              message_string = 'number of output quantitities given by data' //                     &
                               '_output and data_output_user exceeds the limit of 500'
              CALL message( 'check_parameters', 'PAC0119', 1, 2, 0, 6, 0 )
@@ -1967,7 +1969,8 @@
 !
 !-- Check and set steering parameters for 2d/3d data output and averaging
     i   = 1
-    DO  WHILE ( data_output(i) /= ' '  .AND.  i <= 500 )
+    DO  WHILE ( i <= SIZE( data_output ) )
+       IF ( data_output(i) == ' ' )  EXIT
 !
 !--    Check for data averaging
        ilen = LEN_TRIM( data_output(i) )
@@ -2191,7 +2194,8 @@
        next_index = COUNT( section_xy /= -9999 ) + 1
 
        k = 1
-       DO  WHILE ( section_xy_m(k) /= -9999999.9_wp  .AND.  k < 100 )
+       DO  WHILE ( k <= SIZE( section_xy_m ) )
+          IF ( section_xy_m(k) == -9999999.9_wp )  EXIT
 !
 !--       Check, if the section lies within the domain limits:
 !--       Calculate the relative height with respect to the bottom domain boundary.
@@ -2248,7 +2252,8 @@
        next_index = COUNT( section_xz /= -9999 ) + 1
 
        j = 1
-       DO  WHILE ( section_xz_m(j) /= -9999999.9_wp  .AND.  j < 100 )
+       DO  WHILE ( j <= SIZE( section_xz_m ) )
+          IF ( section_xz_m(j) == -9999999.9_wp )  EXIT
 !
 !--       Check, if the section lies within the domain limits:
 !--       Calculate the relative distance with respect to the left domain boundary.
@@ -2298,7 +2303,8 @@
        next_index = COUNT( section_yz /= -9999 ) + 1
 
        i = 1
-       DO  WHILE ( section_yz_m(i) /= -9999999.9_wp  .AND.  i < 100 )
+       DO  WHILE ( i <= SIZE( section_yz_m ) )
+          IF ( section_yz_m(i) == -9999999.9_wp )  EXIT
 !
 !--       Check, if the section lies within the domain limits:
 !--       Calculate the relative distance with respect to the left domain boundary.
@@ -2481,6 +2487,7 @@
                                simulated_time_at_begin )
           IF ( time_interval < 0.0_wp )  time_interval = 0.0_wp
           ntdim_masks(i,0) = CEILING( time_interval / dt_domask(i) )
+          IF ( domask_at_begin )  ntdim_masks(i,0) = ntdim_masks(i,0) + 1
 
           time_interval = MIN( end_time, time_restart + spinup_time  ) -                           &
                           MAX( MERGE( skip_time_data_output_av, skip_time_data_output_av +         &

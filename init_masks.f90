@@ -73,7 +73,7 @@
                mask_y_loop,                                                                        &
                mask_z,                                                                             &
                mask_z_loop,                                                                        &
-               max_masks,                                                                          &
+               max_entries_mask, max_masks,                                                                          &
                message_string,                                                                     &
                passive_scalar,                                                                     &
                ocean_mode,                                                                         &
@@ -142,8 +142,8 @@
 
 !
 !-- Allocation and initialization
-    ALLOCATE( do_mask(max_masks,100) )
-    ALLOCATE( do_mask_user(max_masks,100) )
+    ALLOCATE( do_mask(max_masks,max_entries_mask) )
+    ALLOCATE( do_mask_user(max_masks,max_entries_mask) )
 
     ALLOCATE( tmp_array( MAX(nx,ny,nz)+2 ) )
 
@@ -212,14 +212,15 @@
 !--    Append user-defined data output variables to the standard data output
        IF ( do_mask_user(mid,1) /= ' ' )  THEN
           i = 1
-          DO  WHILE ( do_mask(mid,i) /= ' '  .AND.  i <= 100 )
+          DO  WHILE ( i <= max_entries_mask  .AND.  do_mask(mid,i) /= ' ' )
              i = i + 1
           ENDDO
           j = 1
-          DO  WHILE ( do_mask_user(mid,j) /= ' '  .AND.  j <= 100 )
-             IF ( i > 100 )  THEN
-                message_string = 'number of output quantitities given by data_output_mask and ' // &
-                                 'data_output_mask_user exceeds the limit of 100'
+          DO  WHILE ( j <= max_entries_mask  .AND.  do_mask_user(mid,j) /= ' ' )
+             IF ( i > max_entries_mask )  THEN
+                WRITE( message_string, '(A,I4)' )                                                   &
+                   'number of output variables given by data_output_masks and ' //                  &
+                   'data_output_masks_user exceeds the internal limit of ', max_entries_mask
                 CALL message( 'init_masks', 'PAC0220', 1, 2, 0, 6, 0 )
              ENDIF
              do_mask(mid,i) = do_mask_user(mid,j)
@@ -231,7 +232,7 @@
 !
 !--    Check and set steering parameters for mask data output and averaging
        i   = 1
-       DO WHILE ( do_mask(mid,i) /= ' '  .AND.  i <= 100 )
+       DO WHILE ( i <= max_entries_mask  .AND.  do_mask(mid,i) /= ' ' )
 !
 !--       Check for data averaging
           ilen = LEN_TRIM( do_mask(mid,i) )

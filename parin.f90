@@ -359,6 +359,7 @@
                                    disturbance_level_b,                                            &
                                    disturbance_level_t,                                            &
                                    do2d_at_begin,                                                  &
+                                   domask_at_begin,                     &
                                    do3d_at_begin,                                                  &
                                    dt,                                                             &
                                    dt_averaging_input,                                             &
@@ -653,11 +654,19 @@
        max_pr_user_tmp = 0
        IF ( data_output_pr_user(1) /= ' ' )  THEN
           i = 1
-          DO WHILE ( data_output_pr(i) /= ' '  .AND.  i <= 200 )
+          DO WHILE ( i <= SIZE( data_output_pr ) )
+             IF ( data_output_pr(i) == ' ' )  EXIT
              i = i + 1
           ENDDO
           j = 1
-          DO WHILE ( data_output_pr_user(j) /= ' '  .AND.  j <= 300 )
+          DO WHILE ( j <= SIZE( data_output_pr_user ) )
+             IF ( data_output_pr_user(j) == ' ' )  EXIT
+             IF ( i > SIZE( data_output_pr ) )  THEN
+                WRITE( message_string, '(A,I4)' )                                                    &
+                   'number of output profiles given by data_output_pr and ' //                       &
+                   'data_output_pr_user exceeds the limit of ', SIZE( data_output_pr )
+                CALL message( 'parin', 'PAC0119', 1, 2, 0, 6, 0 )
+             ENDIF
              data_output_pr(i) = data_output_pr_user(j)
              max_pr_user_tmp   = max_pr_user_tmp + 1
              i = i + 1

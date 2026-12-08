@@ -1403,7 +1403,9 @@ MODULE surface_data_output_mod
            var_list = ';'
            i = 1
 
-           DO WHILE ( dosurf(av,i)(1:1) /= ' ' )
+           DO WHILE ( i <= SIZE( dosurf, DIM=2 ) )
+
+              IF ( dosurf(av,i)(1:1) == ' ' )  EXIT
 
               CALL netcdf_create_var( id_set_surf(av),                                             &
                                       (/ id_dim_s_surf(av), id_dim_time_surf(av) /), dosurf(av,i), &
@@ -1589,7 +1591,9 @@ MODULE surface_data_output_mod
 !
 !-- Cycle through output quantities and write them to file.
     n_out = 0
-    DO  WHILE ( dosurf(av,n_out+1)(1:1) /= ' ' )
+    DO  WHILE ( n_out < SIZE( dosurf, DIM=2 ) )
+
+       IF ( dosurf(av,n_out+1)(1:1) == ' ' )  EXIT
 
        n_out   = n_out + 1
        trimvar = TRIM( dosurf(av,n_out) )
@@ -2449,7 +2453,9 @@ MODULE surface_data_output_mod
     INTEGER(iwp) ::  n_out  !< counter variables for surface output
 
     n_out = 0
-    DO  WHILE ( dosurf(1,n_out+1)(1:1) /= ' ' )
+    DO  WHILE ( n_out < SIZE( dosurf, DIM=2 ) )
+
+       IF ( dosurf(1,n_out+1)(1:1) == ' ' )  EXIT
 
        n_out   = n_out + 1
        trimvar = TRIM( dosurf(1,n_out) )
@@ -3250,7 +3256,9 @@ MODULE surface_data_output_mod
 !-- Count number of output variables and separate output strings for average and non-average output
 !-- variables.
     n_out = 0
-    DO WHILE ( data_output_surf(n_out+1)(1:1) /= ' ' )
+    DO WHILE ( n_out < SIZE( data_output_surf ) )
+
+       IF ( data_output_surf(n_out+1)(1:1) == ' ' )  EXIT
 
        n_out = n_out + 1
        ilen = LEN_TRIM( data_output_surf(n_out) )

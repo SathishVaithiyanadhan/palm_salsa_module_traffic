@@ -37,7 +37,7 @@
         ONLY:  biometeorology,                                                                     &
                fl_max,                                                                             &
                interpolate_to_grid_center,                                                         &
-               max_masks,                                                                          &
+               max_entries_mask, max_masks,                                                                          &
                message_string,                                                                     &
                multi_agent_system_end,                                                             &
                multi_agent_system_start,                                                           &
@@ -90,7 +90,7 @@
     CHARACTER (LEN=20), DIMENSION(fl_max*var_fl_max) ::  dofl_label    !<
     CHARACTER (LEN=20), DIMENSION(fl_max*var_fl_max) ::  dofl_unit     !<
 
-    CHARACTER (LEN=9), DIMENSION(500) ::  dopr_unit = 'unknown'
+    CHARACTER (LEN=9), DIMENSION(1000) ::  dopr_unit = 'unknown'
 
     INTEGER(iwp) ::  i9  !< loop index for following array assignment
     CHARACTER (LEN=13), DIMENSION(dots_max) :: dots_label =                                        &
@@ -119,7 +119,7 @@
 
     CHARACTER(LEN=20), DIMENSION(11) ::  netcdf_precision = ' '
 
-    CHARACTER (LEN=7), DIMENSION(0:1,500) ::  do2d_unit, do3d_unit
+    CHARACTER (LEN=7), DIMENSION(0:1,1000) ::  do2d_unit, do3d_unit
 
     INTEGER(iwp) ::  dofl_time_count
 
@@ -188,13 +188,13 @@
     INTEGER(iwp), DIMENSION(0:1) ::  id_var_nwall_3d  !<
     INTEGER(iwp), DIMENSION(0:1) ::  id_var_nwin_3d   !<
 
-    INTEGER(iwp), DIMENSION(0:1,500)        ::  id_var_do2d, id_var_do3d
-    INTEGER(iwp), DIMENSION(500,0:99)       ::  id_dim_z_pr, id_var_dopr, id_var_z_pr
+    INTEGER(iwp), DIMENSION(0:1,1000)        ::  id_var_do2d, id_var_do3d
+    INTEGER(iwp), DIMENSION(1000,0:99)       ::  id_dim_z_pr, id_var_dopr, id_var_z_pr
     INTEGER(iwp), DIMENSION(dots_max,0:99)  ::  id_var_dots
 
 !
 !-- Masked output
-    CHARACTER (LEN=7), DIMENSION(max_masks,0:1,100) ::  domask_unit
+    CHARACTER (LEN=7), DIMENSION(max_masks,0:1,max_entries_mask) ::  domask_unit
 
     INTEGER(iwp), DIMENSION(1:max_masks,0:1) ::  id_dim_time_mask, id_dim_x_mask, id_dim_xu_mask,  &
                                                  id_dim_y_mask, id_dim_yv_mask, id_dim_zs_mask,    &
@@ -206,7 +206,7 @@
                                                  id_var_zusi_mask, id_var_zwwi_mask
 
 
-    INTEGER(iwp), DIMENSION(1:max_masks,0:1,100) ::  id_var_domask
+    INTEGER(iwp), DIMENSION(1:max_masks,0:1,max_entries_mask) ::  id_var_domask
 
     LOGICAL ::  netcdf_compression = .FALSE.        !< indicates if compression is switched on
     LOGICAL ::  netcdf_compression_lossy = .FALSE.  !< indicates if lossy compression is switched on
@@ -684,7 +684,7 @@
           var_list = ';'
           i = 1
 
-          DO  WHILE ( domask(mid,av,i)(1:1) /= ' ' )
+          DO  WHILE ( i <= max_entries_mask  .AND.  domask(mid,av,i)(1:1) /= ' ' )
 
              trimvar = TRIM( domask(mid,av,i) )
 !
@@ -1213,7 +1213,9 @@
           var_list = ';'
           i = 1
 
-          DO WHILE ( do3d(av,i)(1:1) /= ' ' )
+          DO WHILE ( i <= SIZE( do3d, DIM=2 ) )
+
+             IF ( do3d(av,i)(1:1) == ' ' )  EXIT
 !
 !--          Temporary solution to account for data output within the new urban surface model
 !--          (urban_surface_mod.f90), see also SELECT CASE ( trimvar )
@@ -1718,7 +1720,8 @@
              RETURN
           ELSE
              ns = 1
-             DO  WHILE ( section(ns,1) /= -9999  .AND.  ns <= 100 )
+             DO  WHILE ( ns <= SIZE( section, DIM=1 ) )
+                IF ( section(ns,1) == -9999 )  EXIT
                 ns = ns + 1
              ENDDO
              ns = ns - 1
@@ -1740,7 +1743,8 @@
           IF ( land_surface )  THEN
 
              ns_do = 1
-             DO  WHILE ( section(ns_do,1) /= -9999  .AND.  ns_do < nzs )
+             DO  WHILE ( ns_do <= MIN( nzs, SIZE( section, DIM=1 ) ) )
+                IF ( section(ns_do,1) == -9999 )  EXIT
                 ns_do = ns_do + 1
              ENDDO
 !
@@ -1814,7 +1818,9 @@
           var_list = ';'
           i = 1
 
-          DO  WHILE ( do2d(av,i)(1:1) /= ' ' )
+          DO  WHILE ( i <= SIZE( do2d, DIM=2 ) )
+
+             IF ( do2d(av,i)(1:1) == ' ' )  EXIT
 
              IF ( INDEX( do2d(av,i), 'xy' ) /= 0 )  THEN
 !
@@ -2220,7 +2226,8 @@
              RETURN
           ELSE
              ns = 1
-             DO WHILE ( section(ns,2) /= -9999  .AND.  ns <= 100 )
+             DO WHILE ( ns <= SIZE( section, DIM=1 ) )
+                IF ( section(ns,2) == -9999 )  EXIT
                 ns = ns + 1
              ENDDO
              ns = ns - 1
@@ -2282,7 +2289,9 @@
           var_list = ';'
           i = 1
 
-          DO WHILE ( do2d(av,i)(1:1) /= ' ' )
+          DO WHILE ( i <= SIZE( do2d, DIM=2 ) )
+
+             IF ( do2d(av,i)(1:1) == ' ' )  EXIT
 
              IF ( INDEX( do2d(av,i), 'xz' ) /= 0 )  THEN
 
@@ -2617,7 +2626,8 @@
              RETURN
           ELSE
              ns = 1
-             DO  WHILE ( section(ns,3) /= -9999  .AND.  ns <= 100 )
+             DO  WHILE ( ns <= SIZE( section, DIM=1 ) )
+                IF ( section(ns,3) == -9999 )  EXIT
                 ns = ns + 1
              ENDDO
              ns = ns - 1
@@ -2678,7 +2688,9 @@
           var_list = ';'
           i = 1
 
-          DO WHILE ( do2d(av,i)(1:1) /= ' ' )
+          DO WHILE ( i <= SIZE( do2d, DIM=2 ) )
+
+             IF ( do2d(av,i)(1:1) == ' ' )  EXIT
 
              IF ( INDEX( do2d(av,i), 'yz' ) /= 0 )  THEN
 
@@ -3290,7 +3302,8 @@
 !--       Define the spatial dimensions and coordinates for spectra.
 !--       First, determine the number of vertical levels for which spectra are to be output.
           ns = 1
-          DO WHILE ( comp_spectra_level(ns) /= 999999  .AND.  ns <= 100 )
+          DO WHILE ( ns <= SIZE( comp_spectra_level ) )
+             IF ( comp_spectra_level(ns) == 999999 )  EXIT
              ns = ns + 1
           ENDDO
           ns = ns - 1
@@ -3323,7 +3336,8 @@
 !--       Define the variables
           var_list = ';'
           i = 1
-          DO WHILE ( data_output_sp(i) /= ' '  .AND.  i <= 10 )
+          DO WHILE ( i <= SIZE( data_output_sp ) )
+             IF ( data_output_sp(i) == ' ' )  EXIT
 !
 !--          First check for the vertical grid
              found = .FALSE.

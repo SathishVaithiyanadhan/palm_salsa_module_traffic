@@ -4832,7 +4832,7 @@ END SUBROUTINE calc_dir_10m
 
     IMPLICIT NONE
 
-    CHARACTER (LEN=varnamelength), DIMENSION(0:1,500) ::  do2d_var = ' '  !< label array for 2d output quantities
+    CHARACTER (LEN=varnamelength), DIMENSION(0:1,1000) ::  do2d_var = ' '  !< label array for 2d output quantities
 
     INTEGER(iwp) ::  av           !< index defining type of output, av=0 instantaneous, av=1 averaged
     INTEGER(iwp) ::  do_all_size  !< size of do_all array
@@ -4858,12 +4858,17 @@ END SUBROUTINE calc_dir_10m
 !
 !--    Gather 2d output quantity names.
 !--    Check for double occurrence of output quantity, e.g. by _xy, _yz, _xz.
-       DO  WHILE ( do2d_var(av,ivar)(1:1) /= ' ' )
+       DO  WHILE ( ivar <= SIZE( do2d_var, DIM=2 ) )
+          IF ( do2d_var(av,ivar)(1:1) == ' ' )  EXIT
           IF ( .NOT.  ANY( do_all == do2d_var(av,ivar) ) )  THEN
              do_all(ivar_all) = do2d_var(av,ivar)
           ENDIF
-          ivar = ivar + 1
           ivar_all = ivar_all + 1
+!
+!--       Remove _xy, _xz, or _yz from the string of the next output quantity. The list is
+!--       terminated by an empty string, so the last valid entry needs no successor.
+          IF ( ivar >= SIZE( do2d_var, DIM=2 ) )  EXIT
+          ivar = ivar + 1
           l = MAX( 3, LEN_TRIM( do2d(av,ivar) ) )
           do2d_var(av,ivar)(1:l-3) = do2d(av,ivar)(1:l-3)
        ENDDO
@@ -4871,7 +4876,8 @@ END SUBROUTINE calc_dir_10m
        ivar = 1
 !
 !--    Gather 3d output quantity names
-       DO  WHILE ( do3d(av,ivar)(1:1) /= ' ' )
+       DO  WHILE ( ivar <= SIZE( do3d, DIM=2 ) )
+          IF ( do3d(av,ivar)(1:1) == ' ' )  EXIT
           do_all(ivar_all) = do3d(av,ivar)
           ivar = ivar + 1
           ivar_all = ivar_all + 1
@@ -4881,7 +4887,8 @@ END SUBROUTINE calc_dir_10m
 !
 !--    Gather masked output quantity names. Also check for double output e.g. by different masks.
        DO  mid = 1, masks
-          DO  WHILE ( domask(mid,av,ivar)(1:1) /= ' ' )
+          DO  WHILE ( ivar <= SIZE( domask, DIM=3 ) )
+             IF ( domask(mid,av,ivar)(1:1) == ' ' )  EXIT
              IF ( .NOT.  ANY( do_all == domask(mid,av,ivar) ) )  THEN
                 do_all(ivar_all) = domask(mid,av,ivar)
              ENDIF
