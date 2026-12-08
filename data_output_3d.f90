@@ -270,7 +270,9 @@
 !-- Loop over all variables to be written.
     ivar = 1
 
-    DO  WHILE ( do3d(av,ivar)(1:1) /= ' ' )
+    DO  WHILE ( ivar <= SIZE( do3d, DIM=2 ) )
+
+       IF ( do3d(av,ivar)(1:1) == ' ' )  EXIT
 
 !
 !--    Initiate flags.

@@ -688,6 +688,22 @@ SUBROUTINE chem_emissions_match( emt_att,len_index )
              CASE ( 'NH3_tra'  );  chem_emis_att%xm(ispec) = xm_N + xm_H * 3
              CASE ( 'NO2_x_tra' );  chem_emis_att%xm(ispec) = xm_N + xm_O * 2 
 
+             CASE ( 'O3_tire'    );  chem_emis_att%xm(ispec) = xm_O * 3
+             CASE ( 'NO_tire'    );  chem_emis_att%xm(ispec) = xm_N + xm_O
+             CASE ( 'NO2_tire'   );  chem_emis_att%xm(ispec) = xm_N + xm_O * 2
+             CASE ( 'NO2_x_tire' );  chem_emis_att%xm(ispec) = xm_N + xm_O * 2
+             CASE ( 'OH_tire'    );  chem_emis_att%xm(ispec) = xm_O + xm_H
+             CASE ( 'HO2_tire'   );  chem_emis_att%xm(ispec) = xm_H + xm_O * 2
+             CASE ( 'RH_tire'    );  chem_emis_att%xm(ispec) = xm_H * 6 + xm_C * 2
+             CASE ( 'RO2_tire'   );  chem_emis_att%xm(ispec) = 0.047_wp
+             CASE ( 'RCHO_tire'  );  chem_emis_att%xm(ispec) = xm_H * 2 + xm_C + xm_O
+             CASE ( 'HNO3_tire'  );  chem_emis_att%xm(ispec) = xm_H + xm_N + xm_O * 3
+             CASE ( 'H2SO4_tire' );  chem_emis_att%xm(ispec) = xm_H * 2 + xm_S + xm_O * 4
+             CASE ( 'SO2_tire'   );  chem_emis_att%xm(ispec) = xm_S + xm_O * 2
+             CASE ( 'NH3_tire'   );  chem_emis_att%xm(ispec) = xm_N + xm_H * 3
+             CASE ( 'OCNV_tire'  );  chem_emis_att%xm(ispec) = 0.250_wp
+             CASE ( 'OCSV_tire'  );  chem_emis_att%xm(ispec) = 0.200_wp
+
              CASE DEFAULT
                 WRITE (message_string, * ) 'molar mass for "',                                     &
                                            TRIM( spc_names(match_spec_model(ispec) ) ),            &
@@ -2037,6 +2053,21 @@ SUBROUTINE chem_emissions_match( emt_att,len_index )
              CASE ( 'HNO3_tra' );  chem_emis_att%xm(ispec) = xm_H + xm_N + xm_O*3
              CASE ( 'NH3_tra'  );  chem_emis_att%xm(ispec) = xm_N + xm_H * 3
              CASE ( 'NO2_x_tra' );  chem_emis_att%xm(ispec) = xm_N + xm_O * 2 
+             CASE ( 'O3_tire'    );  chem_emis_att%xm(ispec) = xm_O * 3
+             CASE ( 'NO_tire'    );  chem_emis_att%xm(ispec) = xm_N + xm_O
+             CASE ( 'NO2_tire'   );  chem_emis_att%xm(ispec) = xm_N + xm_O * 2
+             CASE ( 'NO2_x_tire' );  chem_emis_att%xm(ispec) = xm_N + xm_O * 2
+             CASE ( 'OH_tire'    );  chem_emis_att%xm(ispec) = xm_O + xm_H
+             CASE ( 'HO2_tire'   );  chem_emis_att%xm(ispec) = xm_H + xm_O * 2
+             CASE ( 'RH_tire'    );  chem_emis_att%xm(ispec) = xm_H * 6 + xm_C * 2
+             CASE ( 'RO2_tire'   );  chem_emis_att%xm(ispec) = 0.047_wp
+             CASE ( 'RCHO_tire'  );  chem_emis_att%xm(ispec) = xm_H * 2 + xm_C + xm_O
+             CASE ( 'HNO3_tire'  );  chem_emis_att%xm(ispec) = xm_H + xm_N + xm_O * 3
+             CASE ( 'H2SO4_tire' );  chem_emis_att%xm(ispec) = xm_H * 2 + xm_S + xm_O * 4
+             CASE ( 'SO2_tire'   );  chem_emis_att%xm(ispec) = xm_S + xm_O * 2
+             CASE ( 'NH3_tire'   );  chem_emis_att%xm(ispec) = xm_N + xm_H * 3
+             CASE ( 'OCNV_tire'  );  chem_emis_att%xm(ispec) = 0.250_wp
+             CASE ( 'OCSV_tire'  );  chem_emis_att%xm(ispec) = 0.200_wp
              CASE DEFAULT
                 WRITE (message_string, * ) 'molar mass for "',                                     &
                                            TRIM( spc_names(match_spec_model(ispec) ) ),            &

@@ -259,7 +259,8 @@
 
           IF ( netcdf_data_format > 4 )  THEN
              ns = 1
-             DO WHILE ( section(ns,s_ind) /= -9999  .AND.  ns <= 100 )
+             DO WHILE ( ns <= SIZE( section, DIM=1 ) )
+                IF ( section(ns,s_ind) == -9999 )  EXIT
                 ns = ns + 1
              ENDDO
              ns = ns - 1
@@ -287,7 +288,8 @@
 
           IF ( netcdf_data_format > 4 )  THEN
              ns = 1
-             DO WHILE ( section(ns,s_ind) /= -9999  .AND.  ns <= 100 )
+             DO WHILE ( ns <= SIZE( section, DIM=1 ) )
+                IF ( section(ns,s_ind) == -9999 )  EXIT
                 ns = ns + 1
              ENDDO
              ns = ns - 1
@@ -317,7 +319,8 @@
 
           IF ( netcdf_data_format > 4 )  THEN
              ns = 1
-             DO WHILE ( section(ns,s_ind) /= -9999  .AND.  ns <= 100 )
+             DO WHILE ( ns <= SIZE( section, DIM=1 ) )
+                IF ( section(ns,s_ind) == -9999 )  EXIT
                 ns = ns + 1
              ENDDO
              ns = ns - 1
@@ -403,7 +406,9 @@
     l = MAX( 2, LEN_TRIM( do2d(av,ivar) ) )
     do2d_mode = do2d(av,ivar)(l-1:l)
 
-    DO  WHILE ( do2d(av,ivar)(1:1) /= ' ' )
+    DO  WHILE ( ivar <= SIZE( do2d, DIM=2 ) )
+
+       IF ( do2d(av,ivar)(1:1) == ' ' )  EXIT
 
        IF ( do2d_mode == mode )  THEN
 !
@@ -1470,7 +1475,11 @@
 !
 !--       Output of the individual cross-sections, depending on the cross-section mode chosen.
           is = 1
-   loop1: DO WHILE ( section(is,s_ind) /= -9999  .OR.  two_d )
+loop1: DO WHILE ( is <= SIZE( section, DIM=1 ) )
+!
+!--             The list of cross-sections is terminated by the value -9999. Since the list may be
+!--             filled completely, the loop must not rely on the terminating value alone.
+                IF ( .NOT. two_d  .AND.  section(is,s_ind) == -9999 )  EXIT loop1
 
              SELECT CASE ( mode )
 

@@ -158,7 +158,7 @@
 !
 !-- Local constants:
     INTEGER(iwp), PARAMETER ::  luc_urban = 15     !< default landuse type for urban
-    INTEGER(iwp), PARAMETER ::  ngases_salsa  = 10 !< total number of gaseous tracers:
+    INTEGER(iwp), PARAMETER ::  ngases_salsa  = 15 !< total number of gaseous tracers:
                                                    !< 1 = H2SO4, 2 = HNO3, 3 = NH3, 4 = OCNV
                                                    !< (non-volatile OC), 5 = OCSV (semi-volatile)
                                                    !< 6 = H2SO4_tra, 7 = HNO3_tra, 8 = NH3_tra,
@@ -167,8 +167,9 @@
     INTEGER(iwp), PARAMETER ::  nreg = 2     !< Number of main size subranges
 ! MODIFICATION: Increased maxspec from 7 to 12 to accommodate new trace metal species
     INTEGER(iwp), PARAMETER ::  maxspec = 12 !< Max. number of aerosol species (increased from 7 to 12 for Pb, Hg, Ni, Cd, As)
-! MODIFICATION: Added dual-population support for traffic/non-traffic aerosol tracking
-    INTEGER(iwp) ::  npop = 2      !< number of aerosol populations: 1=non-traffic, 2=traffic
+! Additional populations store source-tagged aerosol cohorts.
+    INTEGER(iwp) ::  npop = 1      !< total aerosol plus enabled source-tagged cohorts
+    INTEGER(iwp) ::  tire_pop = 0  !< population index for the tire-wear-tagged cohort
 
 !
 !-- Universal constants
@@ -298,7 +299,8 @@
     CHARACTER(LEN=100) ::  input_file_dynamic = 'PIDS_DYNAMIC'    !< file name for dynamic input
     CHARACTER(LEN=100) ::  input_file_salsa   = 'PIDS_SALSA'      !< file name for emission data
     CHARACTER(LEN=20)  ::  salsa_emission_mode = 'no_emission'    !< 'no_emission', 'uniform',
-    LOGICAL  ::  is_traffic = .FALSE.                             !< track traffic emissions separately
+    LOGICAL  ::  is_traffic = .FALSE.                             !< track traffic-exhaust emissions
+    LOGICAL  ::  is_tire = .FALSE.                            !< track road-dust/tire-wear emissions
                                                                   !< 'parameterized', 'read_from_file'
 ! MODIFICATION: Extended listspec to 12 to include new trace metal species
     CHARACTER(LEN=3), DIMENSION(maxspec) ::  listspec = &  !< Active aerosols
@@ -371,12 +373,12 @@
 
     INTEGER(iwp), DIMENSION(nreg) ::  nbin = (/ 3, 7/)  !< Number of size bins per subrange: 1 & 2
 
-    INTEGER(iwp), DIMENSION(ngases_salsa) ::  gas_index_chem = (/ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1/)  !< gas indices in chemistry_model_mod
+    INTEGER(iwp), DIMENSION(ngases_salsa) ::  gas_index_chem = (/ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1/)  !< gas indices in chemistry_model_mod
                                                                                    !< 1 = H2SO4, 2 = HNO3,
                                                                                    !< 3 = NH3,   4 = OCNV, 5 = OCSV
                                                                                    !< 6 = H2SO4_tra, 7 = HNO3_tra,
                                                                                    !< 8 = NH3_tra, 9 = OCNV_tra, 10 = OCSV_tra
-    INTEGER(iwp), DIMENSION(ngases_salsa) ::  gas_index_chem_tra = (/ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1/)  !< traffic gas indices
+    INTEGER(iwp), DIMENSION(ngases_salsa) ::  gas_index_chem_tra = (/ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1/)  !< traffic gas indices
     INTEGER(iwp), DIMENSION(ngases_salsa) ::  emission_index_chem  !< gas indices in the gas emission file
     INTEGER(iwp), DIMENSION(99) ::  salsa_pr_index  = 0            !< index for salsa profiles
 
@@ -445,6 +447,11 @@
     REAL(wp) ::  nh3_tra_init   = nclim              !< Init value for traffic ammonia gas (#/m3)
     REAL(wp) ::  ocnv_tra_init  = nclim              !< Init value for traffic non-volatile organic gases (#/m3)
     REAL(wp) ::  ocsv_tra_init  = nclim              !< Init value for traffic semi-volatile organic gases (#/m3)
+    REAL(wp) ::  h2so4_tire_init = nclim             !< Init value for non-tailpipe sulphuric acid gas (#/m3)
+    REAL(wp) ::  hno3_tire_init  = nclim             !< Init value for non-tailpipe nitric acid gas (#/m3)
+    REAL(wp) ::  nh3_tire_init   = nclim             !< Init value for non-tailpipe ammonia gas (#/m3)
+    REAL(wp) ::  ocnv_tire_init  = nclim             !< Init value for non-tailpipe non-volatile organic gases (#/m3)
+    REAL(wp) ::  ocsv_tire_init  = nclim             !< Init value for non-tailpipe semi-volatile organic gases (#/m3)
     REAL(wp) ::  last_salsa_time = 0.0_wp            !< previous salsa call
     REAL(wp) ::  next_aero_emission_update = 0.0_wp  !< previous emission update
     REAL(wp) ::  next_gas_emission_update = 0.0_wp   !< previous emission update
@@ -623,7 +630,7 @@
        CHARACTER(LEN=17) ::  char_s = 'ls_forcing_south_' !< leading substring at south boundary
        CHARACTER(LEN=15) ::  char_t = 'ls_forcing_top_'   !< leading substring at top boundary
 
-       CHARACTER(LEN=9), DIMENSION(1:ngases_salsa) ::  gas_name = (/'H2SO4    ','HNO3     ','NH3      ','OCNV     ','OCSV     ','H2SO4_tra','HNO3_tra ','NH3_tra  ','OCNV_tra ','OCSV_tra '/)
+       CHARACTER(LEN=10), DIMENSION(1:ngases_salsa) ::  gas_name = (/'H2SO4    ','HNO3     ','NH3      ','OCNV     ','OCSV     ','H2SO4_tra','HNO3_tra ','NH3_tra  ','OCNV_tra ','OCSV_tra ','H2SO4_tire','HNO3_tire ','NH3_tire  ','OCNV_tire ','OCSV_tire '/)
 
        CHARACTER(LEN=25),  DIMENSION(:), ALLOCATABLE ::  cc_name    !< chemical component name
        CHARACTER(LEN=100), DIMENSION(:), ALLOCATABLE ::  var_names  !< list of variable names
@@ -726,15 +733,17 @@
 !-- Prognostic variables:
 !
 !-- Number concentration (#/m3)
-    TYPE(salsa_variable), DIMENSION(:), ALLOCATABLE, TARGET ::  aerosol_number      !< non-traffic (pop=1)
-    TYPE(salsa_variable), DIMENSION(:), ALLOCATABLE, TARGET ::  aerosol_number_tra  !< traffic (pop=2)
+    TYPE(salsa_variable), DIMENSION(:), ALLOCATABLE, TARGET ::  aerosol_number      !< total aerosol
+    TYPE(salsa_variable), DIMENSION(:), ALLOCATABLE, TARGET ::  aerosol_number_tra  !< traffic-exhaust tag
+    TYPE(salsa_variable), DIMENSION(:), ALLOCATABLE, TARGET ::  aerosol_number_tire !< tire-wear tag
     REAL(wp), DIMENSION(:,:,:,:,:), ALLOCATABLE, TARGET ::  nconc_1  !< (z,y,x,npop,nbins)
     REAL(wp), DIMENSION(:,:,:,:,:), ALLOCATABLE, TARGET ::  nconc_2  !<
     REAL(wp), DIMENSION(:,:,:,:,:), ALLOCATABLE, TARGET ::  nconc_3  !<
 !
 !-- Mass concentration (kg/m3)
-    TYPE(salsa_variable), DIMENSION(:), ALLOCATABLE, TARGET ::  aerosol_mass        !< non-traffic (pop=1)
-    TYPE(salsa_variable), DIMENSION(:), ALLOCATABLE, TARGET ::  aerosol_mass_tra    !< traffic (pop=2)
+    TYPE(salsa_variable), DIMENSION(:), ALLOCATABLE, TARGET ::  aerosol_mass        !< total aerosol
+    TYPE(salsa_variable), DIMENSION(:), ALLOCATABLE, TARGET ::  aerosol_mass_tra    !< traffic-exhaust tag
+    TYPE(salsa_variable), DIMENSION(:), ALLOCATABLE, TARGET ::  aerosol_mass_tire !< tire-wear tag
     REAL(wp), DIMENSION(:,:,:,:,:), ALLOCATABLE, TARGET ::  mconc_1  !< (z,y,x,npop,ncomp*nbins)
     REAL(wp), DIMENSION(:,:,:,:,:), ALLOCATABLE, TARGET ::  mconc_2  !<
     REAL(wp), DIMENSION(:,:,:,:,:), ALLOCATABLE, TARGET ::  mconc_3  !<
@@ -758,6 +767,14 @@
     REAL(wp), DIMENSION(:,:), ALLOCATABLE, TARGET ::  zero_amsws_lsm
     REAL(wp), DIMENSION(:,:), ALLOCATABLE, TARGET ::  zero_amsws_usm
     REAL(wp), DIMENSION(:,:), ALLOCATABLE, TARGET ::  zero_amsws_top
+    REAL(wp), DIMENSION(:,:), ALLOCATABLE, TARGET ::  zero_answs_tire_def
+    REAL(wp), DIMENSION(:,:), ALLOCATABLE, TARGET ::  zero_answs_tire_lsm
+    REAL(wp), DIMENSION(:,:), ALLOCATABLE, TARGET ::  zero_answs_tire_usm
+    REAL(wp), DIMENSION(:,:), ALLOCATABLE, TARGET ::  zero_answs_tire_top
+    REAL(wp), DIMENSION(:,:), ALLOCATABLE, TARGET ::  zero_amsws_tire_def
+    REAL(wp), DIMENSION(:,:), ALLOCATABLE, TARGET ::  zero_amsws_tire_lsm
+    REAL(wp), DIMENSION(:,:), ALLOCATABLE, TARGET ::  zero_amsws_tire_usm
+    REAL(wp), DIMENSION(:,:), ALLOCATABLE, TARGET ::  zero_amsws_tire_top
 
     REAL(wp), DIMENSION(:,:,:,:), ALLOCATABLE ::  ra_dry    !< aerosol dry radius (m)
 
@@ -798,10 +815,21 @@
     REAL(wp), DIMENSION(:,:,:), ALLOCATABLE, TARGET ::  pm25_av_tra  !< traffic PM2.5
     REAL(wp), DIMENSION(:,:,:), ALLOCATABLE, TARGET ::  pm10_av_tra  !< traffic PM10
 !
+!-- Tire-wear accumulators:
+    REAL(wp), DIMENSION(:,:,:,:), ALLOCATABLE, TARGET ::  mbins_av_tire
+    REAL(wp), DIMENSION(:,:,:,:), ALLOCATABLE, TARGET ::  nbins_av_tire
+    REAL(wp), DIMENSION(:,:,:), ALLOCATABLE, TARGET ::  ldsa_av_tire
+    REAL(wp), DIMENSION(:,:,:), ALLOCATABLE, TARGET ::  ntot_av_tire
+    REAL(wp), DIMENSION(:,:,:), ALLOCATABLE, TARGET ::  nufp_av_tire
+    REAL(wp), DIMENSION(:,:,:), ALLOCATABLE, TARGET ::  pm01_av_tire
+    REAL(wp), DIMENSION(:,:,:), ALLOCATABLE, TARGET ::  pm25_av_tire
+    REAL(wp), DIMENSION(:,:,:), ALLOCATABLE, TARGET ::  pm10_av_tire
+!
 !-- In the particle phase:
     REAL(wp), DIMENSION(:,:,:), ALLOCATABLE, TARGET ::  s_h2o_av  !< liquid water
     REAL(wp), DIMENSION(:,:,:,:), ALLOCATABLE, TARGET ::  s_mass_av  !< mass components
     REAL(wp), DIMENSION(:,:,:,:), ALLOCATABLE, TARGET ::  s_mass_av_tra  !< traffic mass components
+    REAL(wp), DIMENSION(:,:,:,:), ALLOCATABLE, TARGET ::  s_mass_av_tire
 
 !
 !-- PALM interfaces:
@@ -1019,9 +1047,11 @@
                                  emiss_factor_side,                                                &
                                  feedback_to_palm,                                                 &
                                  h2so4_init,                                                       &
-                                 h2so4_tra_init,                                                   &
+                                 h2so4_tra_init, h2so4_tire_init, hno3_tire_init, &
+                                 nh3_tire_init, ocsv_tire_init, ocnv_tire_init,                                                   &
                                  hno3_init,                                                        &
                                  hno3_tra_init,                                                    &
+                                 is_tire,                                                      &
                                  listspec,                                                         &
                                  main_street_id,                                                   &
                                  mass_fracs_a,                                                     &
@@ -1276,6 +1306,16 @@
 !-- Check whether emissions are applied
     IF ( salsa_emission_mode /= 'no_emission' )  include_emission = .TRUE.
 !
+!-- Check the source-tagging switches. The two tags are filled exclusively from the
+!-- emission categories 'traffic exhaust' (is_traffic) and 'road dust' (is_tire)
+!-- of the PIDS_SALSA file, hence they require salsa_emission_mode = 'read_from_file'.
+    IF ( ( is_traffic  .OR.  is_tire )  .AND.  salsa_emission_mode /= 'read_from_file' )  THEN
+       WRITE( message_string, * ) 'is_traffic = ', is_traffic, ' and is_tire = ', is_tire, &
+                                  ' require salsa_emission_mode = "read_from_file". The tagged ' //  &
+                                  'cohorts will remain at background (zero) concentration.'
+       CALL message( 'salsa_check_parameters', 'SAL0064', 0, 1, 0, 6, 0 )
+    ENDIF
+!
 !-- Set the initialisation type: background concentration are read from PIDS_DYNAMIC if
 !-- initializing_actions = 'read_from_file set_constant_profiles'
     IF ( INDEX( initializing_actions, 'read_from_file' ) /= 0 )  THEN
@@ -1291,7 +1331,8 @@
 !
 !-- Update the number of output profiles
     i = 1
-    DO WHILE ( data_output_pr(i) /= ' '  .AND.  i <= 100 )
+    DO WHILE ( i <= SIZE( data_output_pr ) )
+       IF ( data_output_pr(i) == ' ' )  EXIT
        IF ( TRIM( data_output_pr(i)(1:6) ) == 'salsa_' )  max_pr_salsa = max_pr_salsa + 1
        i = i + 1
     ENDDO
@@ -1419,10 +1460,15 @@
     IF ( nesting_salsa )  WRITE( io, 20 )  nesting_salsa
     IF ( nesting_offline_salsa )  WRITE( io, 21 )  nesting_offline_salsa
     WRITE( io, 22 ) salsa_emission_mode
+    WRITE( io, '(A,L1)' ) '       Traffic-exhaust (tailpipe) aerosol tag: ', is_traffic
+    WRITE( io, '(A,L1)' ) '       Road-dust (non-tailpipe) aerosol tag: ', is_tire
     IF ( is_traffic )  THEN
-       WRITE( io, '(A)' ) '       Dual-population (traffic/non-traffic): ON'
-    ELSE
-       WRITE( io, '(A)' ) '       Dual-population (traffic/non-traffic): OFF'
+       WRITE( io, '(A)' ) '          -> sampled with the output suffix _tra ' //                      &
+                          '(e.g. salsa_PM10_tra, salsa_s_DU_tra)'
+    ENDIF
+    IF ( is_tire )  THEN
+       WRITE( io, '(A)' ) '          -> sampled with the output suffix _tire ' //               &
+                          '(e.g. salsa_PM10_tire, salsa_s_DU_tire)'
     ENDIF
     IF ( salsa_emission_mode == 'uniform' )  THEN
        WRITE( io, 23 ) surface_aerosol_flux, aerosol_flux_dpg, aerosol_flux_sigmag,                &
@@ -1784,7 +1830,7 @@
     IF ( nldepo ) ALLOCATE( sedim_vd(nzb:nzt+1,nbins_aerosol) )
     ALLOCATE( ra_dry(nzb:nzt+1,nysg:nyng,nxlg:nxrg,nbins_aerosol) )
 !
-!-- Allocate zero surface flux arrays for traffic (pop=2) if dual-population mode is active
+!-- Allocate zero surface flux arrays for source-tagged cohorts.
     IF ( is_traffic )  THEN
        ALLOCATE( zero_answs_def(1:surf_def%ns,1:nbins_aerosol) )
        ALLOCATE( zero_answs_lsm(1:surf_lsm%ns,1:nbins_aerosol) )
@@ -1803,9 +1849,33 @@
        zero_amsws_usm = 0.0_wp
        zero_amsws_top = 0.0_wp
     ENDIF
+    IF ( is_tire )  THEN
+       ALLOCATE( zero_answs_tire_def(1:surf_def%ns,1:nbins_aerosol) )
+       ALLOCATE( zero_answs_tire_lsm(1:surf_lsm%ns,1:nbins_aerosol) )
+       ALLOCATE( zero_answs_tire_usm(1:surf_usm%ns,1:nbins_aerosol) )
+       ALLOCATE( zero_answs_tire_top(1:surf_top%ns,1:nbins_aerosol) )
+       ALLOCATE( zero_amsws_tire_def(1:surf_def%ns,1:nbins_aerosol*ncomponents_mass) )
+       ALLOCATE( zero_amsws_tire_lsm(1:surf_lsm%ns,1:nbins_aerosol*ncomponents_mass) )
+       ALLOCATE( zero_amsws_tire_usm(1:surf_usm%ns,1:nbins_aerosol*ncomponents_mass) )
+       ALLOCATE( zero_amsws_tire_top(1:surf_top%ns,1:nbins_aerosol*ncomponents_mass) )
+       zero_answs_tire_def = 0.0_wp
+       zero_answs_tire_lsm = 0.0_wp
+       zero_answs_tire_usm = 0.0_wp
+       zero_answs_tire_top = 0.0_wp
+       zero_amsws_tire_def = 0.0_wp
+       zero_amsws_tire_lsm = 0.0_wp
+       zero_amsws_tire_usm = 0.0_wp
+       zero_amsws_tire_top = 0.0_wp
+    ENDIF
 !
-!-- Set number of populations based on traffic tracking
-    npop = MERGE( 2, 1, is_traffic )
+!-- Population 1 is the total aerosol. Optional tagged cohorts follow it.
+    npop = 1
+    IF ( is_traffic ) npop = npop + 1
+    tire_pop = 0
+    IF ( is_tire )  THEN
+       tire_pop = npop + 1
+       npop = npop + 1
+    ENDIF
 !
 !-- Initialise the sectional particle size distribution
     CALL set_sizebins
@@ -1858,6 +1928,30 @@
     ENDDO
     ENDIF
 
+!-- Aerosol number concentration (tire wear)
+    IF ( is_tire )  THEN
+       ALLOCATE( aerosol_number_tire(nbins_aerosol) )
+       DO i = 1, nbins_aerosol
+          aerosol_number_tire(i)%conc(nzb:nzt+1,nysg:nyng,nxlg:nxrg)    =>                     &
+             nconc_1(:,:,:,tire_pop,i)
+          aerosol_number_tire(i)%conc_p(nzb:nzt+1,nysg:nyng,nxlg:nxrg)  =>                     &
+             nconc_2(:,:,:,tire_pop,i)
+          aerosol_number_tire(i)%tconc_m(nzb:nzt+1,nysg:nyng,nxlg:nxrg) =>                     &
+             nconc_3(:,:,:,tire_pop,i)
+          ALLOCATE( aerosol_number_tire(i)%flux_s(nzb+1:nzt,0:threads_per_task-1),              &
+                    aerosol_number_tire(i)%diss_s(nzb+1:nzt,0:threads_per_task-1),              &
+                    aerosol_number_tire(i)%flux_l(nzb+1:nzt,nys:nyn,0:threads_per_task-1),      &
+                    aerosol_number_tire(i)%diss_l(nzb+1:nzt,nys:nyn,0:threads_per_task-1),      &
+                    aerosol_number_tire(i)%init(nzb:nzt+1),                                     &
+                    aerosol_number_tire(i)%sums_ws_l(nzb:nzt+1,0:threads_per_task-1) )
+          aerosol_number_tire(i)%init = nclim
+          IF ( include_emission  .OR.  ( nldepo  .AND.  nldepo_surf ) )  THEN
+             ALLOCATE( aerosol_number_tire(i)%source(nys:nyn,nxl:nxr) )
+             aerosol_number_tire(i)%source = 0.0_wp
+          ENDIF
+       ENDDO
+    ENDIF
+
 !
 !-- Aerosol mass concentration
     ALLOCATE( aerosol_mass(ncomponents_mass*nbins_aerosol) )
@@ -1905,6 +1999,30 @@
           aerosol_mass_tra(i)%source = 0.0_wp
        ENDIF
     ENDDO
+    ENDIF
+
+!-- Aerosol mass concentration (tire wear)
+    IF ( is_tire )  THEN
+       ALLOCATE( aerosol_mass_tire(ncomponents_mass*nbins_aerosol) )
+       DO i = 1, ncomponents_mass*nbins_aerosol
+          aerosol_mass_tire(i)%conc(nzb:nzt+1,nysg:nyng,nxlg:nxrg)    =>                       &
+             mconc_1(:,:,:,tire_pop,i)
+          aerosol_mass_tire(i)%conc_p(nzb:nzt+1,nysg:nyng,nxlg:nxrg)  =>                       &
+             mconc_2(:,:,:,tire_pop,i)
+          aerosol_mass_tire(i)%tconc_m(nzb:nzt+1,nysg:nyng,nxlg:nxrg) =>                       &
+             mconc_3(:,:,:,tire_pop,i)
+          ALLOCATE( aerosol_mass_tire(i)%flux_s(nzb+1:nzt,0:threads_per_task-1),                &
+                    aerosol_mass_tire(i)%diss_s(nzb+1:nzt,0:threads_per_task-1),                &
+                    aerosol_mass_tire(i)%flux_l(nzb+1:nzt,nys:nyn,0:threads_per_task-1),        &
+                    aerosol_mass_tire(i)%diss_l(nzb+1:nzt,nys:nyn,0:threads_per_task-1),        &
+                    aerosol_mass_tire(i)%init(nzb:nzt+1),                                       &
+                    aerosol_mass_tire(i)%sums_ws_l(nzb:nzt+1,0:threads_per_task-1) )
+          aerosol_mass_tire(i)%init = mclim
+          IF ( include_emission  .OR.  ( nldepo  .AND.  nldepo_surf ) )  THEN
+             ALLOCATE( aerosol_mass_tire(i)%source(nys:nyn,nxl:nxr) )
+             aerosol_mass_tire(i)%source = 0.0_wp
+          ENDIF
+       ENDDO
     ENDIF
 
 !
@@ -1971,11 +2089,37 @@
              CASE ( 'OCSV_tra', 'ocsv_tra', 'OCS_T', 'ocs_t' )
                 gases_available = gases_available + 1
                 gas_index_chem(10) = lsp
+             CASE ( 'H2SO4_tire', 'h2so4_tire' )
+                gases_available = gases_available + 1
+                gas_index_chem(11) = lsp
+             CASE ( 'HNO3_tire', 'hno3_tire' )
+                gases_available = gases_available + 1
+                gas_index_chem(12) = lsp
+             CASE ( 'NH3_tire', 'nh3_tire' )
+                gases_available = gases_available + 1
+                gas_index_chem(13) = lsp
+             CASE ( 'OCNV_tire', 'ocnv_tire' )
+                gases_available = gases_available + 1
+                gas_index_chem(14) = lsp
+             CASE ( 'OCSV_tire', 'ocsv_tire' )
+                gases_available = gases_available + 1
+                gas_index_chem(15) = lsp
           END SELECT
        ENDDO
-
        IF ( gases_available >= 5 )  THEN
           salsa_gases_from_chem = .TRUE.
+          IF ( is_traffic .AND. gases_available < 10 )  THEN
+             message_string = 'is_traffic = .TRUE. but the chemistry mechanism provides only part of ' // &
+                              'the traffic-tagged gases (H2SO4_tra ... OCSV_tra). The traffic share of ' // &
+                              'the secondary aerosol will be unreliable.'
+             CALL message( 'check_parameters', 'SAL0065', 0, 1, 0, 6, 0 )
+          ENDIF
+          IF ( is_tire .AND. gases_available < 15 )  THEN
+             message_string = 'is_tire = .TRUE. but the chemistry mechanism provides only part of ' // &
+                              'the non-tailpipe-tagged gases (H2SO4_tire ... OCSV_tire). The ' //          &
+                              'non-tailpipe share of the secondary aerosol will be zero.'
+             CALL message( 'check_parameters', 'SAL0066', 0, 1, 0, 6, 0 )
+          ENDIF
        ELSE
           WRITE( message_string, * ) 'SALSA is run together with chemistry but not all gaseous '// &
                                      'components are provided by kpp (H2SO4, HNO3, NH3, OCNV, OCSV)'
@@ -2112,6 +2256,11 @@
           salsa_gas(8)%conc = nh3_tra_init
           salsa_gas(9)%conc = ocnv_tra_init
           salsa_gas(10)%conc = ocsv_tra_init
+          salsa_gas(11)%conc = h2so4_tire_init
+          salsa_gas(12)%conc = hno3_tire_init
+          salsa_gas(13)%conc = nh3_tire_init
+          salsa_gas(14)%conc = ocnv_tire_init
+          salsa_gas(15)%conc = ocsv_tire_init
        ENDIF
        DO  ig = 1, ngases_salsa
           salsa_gas(ig)%conc_p    = salsa_gas(ig)%conc
@@ -2134,6 +2283,11 @@
        salsa_gas(8)%init = nh3_tra_init
        salsa_gas(9)%init = ocnv_tra_init
        salsa_gas(10)%init = ocsv_tra_init
+       salsa_gas(11)%init = h2so4_tire_init
+       salsa_gas(12)%init = hno3_tire_init
+       salsa_gas(13)%init = nh3_tire_init
+       salsa_gas(14)%init = ocnv_tire_init
+       salsa_gas(15)%init = ocsv_tire_init
     ENDIF
 !
 !-- Aerosol radius in each bin: dry and wet (m)
@@ -2189,6 +2343,28 @@
        aerosol_mass_tra(ic)%diss_l    = 0.0_wp
        aerosol_mass_tra(ic)%sums_ws_l = 0.0_wp
     ENDDO
+    ENDIF
+!
+!-- Initialize tire-wear time-level arrays
+    IF ( is_tire )  THEN
+       DO ib = 1, nbins_aerosol
+          aerosol_number_tire(ib)%conc_p    = aerosol_number_tire(ib)%conc
+          aerosol_number_tire(ib)%tconc_m   = 0.0_wp
+          aerosol_number_tire(ib)%flux_s    = 0.0_wp
+          aerosol_number_tire(ib)%diss_s    = 0.0_wp
+          aerosol_number_tire(ib)%flux_l    = 0.0_wp
+          aerosol_number_tire(ib)%diss_l   = 0.0_wp
+          aerosol_number_tire(ib)%sums_ws_l = 0.0_wp
+       ENDDO
+       DO ic = 1, ncomponents_mass*nbins_aerosol
+          aerosol_mass_tire(ic)%conc_p    = aerosol_mass_tire(ic)%conc
+          aerosol_mass_tire(ic)%tconc_m   = 0.0_wp
+          aerosol_mass_tire(ic)%flux_s    = 0.0_wp
+          aerosol_mass_tire(ic)%diss_s    = 0.0_wp
+          aerosol_mass_tire(ic)%flux_l    = 0.0_wp
+          aerosol_mass_tire(ic)%diss_l    = 0.0_wp
+          aerosol_mass_tire(ic)%sums_ws_l = 0.0_wp
+       ENDDO
     ENDIF
 !
 !
@@ -2888,7 +3064,7 @@
     ENDIF
 
 !
-!-- Initialize traffic (pop=2) aerosol concentrations using the same size
+!-- Initialize traffic-exhaust (pop=2) aerosol concentrations using the same size
 !-- distribution (pndist) but with traffic-specific mass fractions
     IF ( is_traffic )  THEN
     IF ( .NOT. read_restart_data_salsa )  THEN
@@ -2918,6 +3094,27 @@
 
     ENDIF  ! read_restart_data_salsa
     ENDIF  ! is_traffic
+!
+!-- Tire-wear-tagged particles start clean and are built only by road-dust emissions.
+    IF ( is_tire )  THEN
+       IF ( .NOT. read_restart_data_salsa )  THEN
+          DO i = nxlg, nxrg
+             DO j = nysg, nyng
+                DO k = nzb, nzt+1
+                   flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,i), 0 ) )
+                   DO ib = 1, nbins_aerosol
+                      aerosol_number_tire(ib)%conc(k,j,i) = nclim * flag
+                      aerosol_number_tire(ib)%init(k) = nclim
+                   ENDDO
+                   DO ic = 1, ncomponents_mass*nbins_aerosol
+                      aerosol_mass_tire(ic)%conc(k,j,i) = mclim * flag
+                      aerosol_mass_tire(ic)%init(k) = mclim
+                   ENDDO
+                ENDDO
+             ENDDO
+          ENDDO
+       ENDIF
+    ENDIF
 
  END SUBROUTINE aerosol_init
 
@@ -3315,6 +3512,12 @@
                 aerosol_number_tra(ib)%conc(nzb:nzt+1,nysg:nyng,nxlg:nxrg)   => nconc_1(:,:,:,2,ib)
                 aerosol_number_tra(ib)%conc_p(nzb:nzt+1,nysg:nyng,nxlg:nxrg) => nconc_2(:,:,:,2,ib)
                 ENDIF
+                IF ( is_tire )  THEN
+                   aerosol_number_tire(ib)%conc(nzb:nzt+1,nysg:nyng,nxlg:nxrg)   =>             &
+                      nconc_1(:,:,:,tire_pop,ib)
+                   aerosol_number_tire(ib)%conc_p(nzb:nzt+1,nysg:nyng,nxlg:nxrg) =>             &
+                      nconc_2(:,:,:,tire_pop,ib)
+                ENDIF
                 DO  ic = 1, ncomponents_mass
                    icc = ( ic-1 ) * nbins_aerosol + ib
                    aerosol_mass(icc)%conc(nzb:nzt+1,nysg:nyng,nxlg:nxrg)   => mconc_1(:,:,:,1,icc)
@@ -3322,6 +3525,12 @@
                    IF ( is_traffic )  THEN
                    aerosol_mass_tra(icc)%conc(nzb:nzt+1,nysg:nyng,nxlg:nxrg)   => mconc_1(:,:,:,2,icc)
                    aerosol_mass_tra(icc)%conc_p(nzb:nzt+1,nysg:nyng,nxlg:nxrg) => mconc_2(:,:,:,2,icc)
+                   ENDIF
+                   IF ( is_tire )  THEN
+                      aerosol_mass_tire(icc)%conc(nzb:nzt+1,nysg:nyng,nxlg:nxrg)   =>           &
+                         mconc_1(:,:,:,tire_pop,icc)
+                      aerosol_mass_tire(icc)%conc_p(nzb:nzt+1,nysg:nyng,nxlg:nxrg) =>           &
+                         mconc_2(:,:,:,tire_pop,icc)
                    ENDIF
                 ENDDO
              ENDDO
@@ -3342,6 +3551,12 @@
                 aerosol_number_tra(ib)%conc(nzb:nzt+1,nysg:nyng,nxlg:nxrg)   => nconc_2(:,:,:,2,ib)
                 aerosol_number_tra(ib)%conc_p(nzb:nzt+1,nysg:nyng,nxlg:nxrg) => nconc_1(:,:,:,2,ib)
                 ENDIF
+                IF ( is_tire )  THEN
+                   aerosol_number_tire(ib)%conc(nzb:nzt+1,nysg:nyng,nxlg:nxrg)   =>             &
+                      nconc_2(:,:,:,tire_pop,ib)
+                   aerosol_number_tire(ib)%conc_p(nzb:nzt+1,nysg:nyng,nxlg:nxrg) =>             &
+                      nconc_1(:,:,:,tire_pop,ib)
+                ENDIF
                 DO  ic = 1, ncomponents_mass
                    icc = ( ic-1 ) * nbins_aerosol + ib
                    aerosol_mass(icc)%conc(nzb:nzt+1,nysg:nyng,nxlg:nxrg)   => mconc_2(:,:,:,1,icc)
@@ -3349,6 +3564,12 @@
                    IF ( is_traffic )  THEN
                    aerosol_mass_tra(icc)%conc(nzb:nzt+1,nysg:nyng,nxlg:nxrg)   => mconc_2(:,:,:,2,icc)
                    aerosol_mass_tra(icc)%conc_p(nzb:nzt+1,nysg:nyng,nxlg:nxrg) => mconc_1(:,:,:,2,icc)
+                   ENDIF
+                   IF ( is_tire )  THEN
+                      aerosol_mass_tire(icc)%conc(nzb:nzt+1,nysg:nyng,nxlg:nxrg)   =>           &
+                         mconc_2(:,:,:,tire_pop,icc)
+                      aerosol_mass_tire(icc)%conc_p(nzb:nzt+1,nysg:nyng,nxlg:nxrg) =>           &
+                         mconc_1(:,:,:,tire_pop,icc)
                    ENDIF
                 ENDDO
              ENDDO
@@ -3526,6 +3747,24 @@
              ENDDO
           ENDIF
 
+       CASE ( 'aerosol_mass_tire' )
+          IF ( ALLOCATED( aerosol_mass_tire ) )  THEN
+             DO  ic = 1, ncomponents_mass * nbins_aerosol
+                IF ( k == 1 )  READ ( 13 ) tmp_3d
+                aerosol_mass_tire(ic)%conc(:,nysc-nbgp:nync+nbgp,nxlc-nbgp:nxrc+nbgp) =         &
+                     tmp_3d(:,nysf-nbgp:nynf+nbgp,nxlf-nbgp:nxrf+nbgp)
+             ENDDO
+          ENDIF
+
+       CASE ( 'aerosol_number_tire' )
+          IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+             DO  ib = 1, nbins_aerosol
+                IF ( k == 1 )  READ ( 13 ) tmp_3d
+                aerosol_number_tire(ib)%conc(:,nysc-nbgp:nync+nbgp,nxlc-nbgp:nxrc+nbgp) =       &
+                     tmp_3d(:,nysf-nbgp:nynf+nbgp,nxlf-nbgp:nxrf+nbgp)
+             ENDDO
+          ENDIF
+
        CASE( 'salsa_gases_av' )
           IF ( .NOT. ALLOCATED( salsa_gases_av ) )  THEN
              ALLOCATE( salsa_gases_av(nzb:nzt+1,nysg:nyng,nxlg:nxrg,ngases_salsa) )
@@ -3675,6 +3914,72 @@
                                                    tmp_3d(:,nysf-nbgp:nynf+nbgp,nxlf-nbgp:nxrf+nbgp)
           ENDDO
 
+       CASE ( 'ldsa_av_tire' )
+          IF ( .NOT. ALLOCATED( ldsa_av_tire ) )  ALLOCATE( ldsa_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+          IF ( k == 1 )  READ ( 13 ) tmp_3d
+          ldsa_av_tire(:,nysc-nbgp:nync+nbgp,nxlc-nbgp:nxrc+nbgp) =                            &
+                                                   tmp_3d(:,nysf-nbgp:nynf+nbgp,nxlf-nbgp:nxrf+nbgp)
+
+       CASE ( 'nufp_av_tire' )
+          IF ( .NOT. ALLOCATED( nufp_av_tire ) )  ALLOCATE( nufp_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+          IF ( k == 1 )  READ ( 13 ) tmp_3d
+          nufp_av_tire(:,nysc-nbgp:nync+nbgp,nxlc-nbgp:nxrc+nbgp) =                            &
+                                                   tmp_3d(:,nysf-nbgp:nynf+nbgp,nxlf-nbgp:nxrf+nbgp)
+
+       CASE ( 'ntot_av_tire' )
+          IF ( .NOT. ALLOCATED( ntot_av_tire ) )  ALLOCATE( ntot_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+          IF ( k == 1 )  READ ( 13 ) tmp_3d
+          ntot_av_tire(:,nysc-nbgp:nync+nbgp,nxlc-nbgp:nxrc+nbgp) =                            &
+                                                   tmp_3d(:,nysf-nbgp:nynf+nbgp,nxlf-nbgp:nxrf+nbgp)
+
+       CASE ( 'pm01_av_tire' )
+          IF ( .NOT. ALLOCATED( pm01_av_tire ) )  ALLOCATE( pm01_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+          IF ( k == 1 )  READ ( 13 ) tmp_3d
+          pm01_av_tire(:,nysc-nbgp:nync+nbgp,nxlc-nbgp:nxrc+nbgp) =                            &
+                                                   tmp_3d(:,nysf-nbgp:nynf+nbgp,nxlf-nbgp:nxrf+nbgp)
+
+       CASE ( 'pm25_av_tire' )
+          IF ( .NOT. ALLOCATED( pm25_av_tire ) )  ALLOCATE( pm25_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+          IF ( k == 1 )  READ ( 13 ) tmp_3d
+          pm25_av_tire(:,nysc-nbgp:nync+nbgp,nxlc-nbgp:nxrc+nbgp) =                            &
+                                                   tmp_3d(:,nysf-nbgp:nynf+nbgp,nxlf-nbgp:nxrf+nbgp)
+
+       CASE ( 'pm10_av_tire' )
+          IF ( .NOT. ALLOCATED( pm10_av_tire ) )  ALLOCATE( pm10_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+          IF ( k == 1 )  READ ( 13 ) tmp_3d
+          pm10_av_tire(:,nysc-nbgp:nync+nbgp,nxlc-nbgp:nxrc+nbgp) =                            &
+                                                   tmp_3d(:,nysf-nbgp:nynf+nbgp,nxlf-nbgp:nxrf+nbgp)
+
+       CASE ( 'mbins_av_tire' )
+          IF ( .NOT. ALLOCATED( mbins_av_tire ) )  THEN
+             ALLOCATE( mbins_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg,nbins_aerosol) )
+          ENDIF
+          DO  ib = 1, nbins_aerosol
+             IF ( k == 1 )  READ ( 13 ) tmp_3d
+             mbins_av_tire(:,nysc-nbgp:nync+nbgp,nxlc-nbgp:nxrc+nbgp,ib) =                    &
+                                                   tmp_3d(:,nysf-nbgp:nynf+nbgp,nxlf-nbgp:nxrf+nbgp)
+          ENDDO
+
+       CASE ( 'nbins_av_tire' )
+          IF ( .NOT. ALLOCATED( nbins_av_tire ) )  THEN
+             ALLOCATE( nbins_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg,nbins_aerosol) )
+          ENDIF
+          DO  ib = 1, nbins_aerosol
+             IF ( k == 1 )  READ ( 13 ) tmp_3d
+             nbins_av_tire(:,nysc-nbgp:nync+nbgp,nxlc-nbgp:nxrc+nbgp,ib) =                    &
+                                                   tmp_3d(:,nysf-nbgp:nynf+nbgp,nxlf-nbgp:nxrf+nbgp)
+          ENDDO
+
+       CASE ( 's_mass_av_tire' )
+          IF ( .NOT. ALLOCATED( s_mass_av_tire ) )  THEN
+             ALLOCATE( s_mass_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg,maxspec) )
+          ENDIF
+          DO  ic = 1, maxspec
+             IF ( k == 1 )  READ ( 13 ) tmp_3d
+             s_mass_av_tire(:,nysc-nbgp:nync+nbgp,nxlc-nbgp:nxrc+nbgp,ic) =                  &
+                                                   tmp_3d(:,nysf-nbgp:nynf+nbgp,nxlf-nbgp:nxrf+nbgp)
+          ENDDO
+
        CASE ( 'salsa_gas' )
           IF ( .NOT. salsa_gases_from_chem )  THEN
              DO  ig = 1, ngases_salsa
@@ -3746,6 +4051,20 @@
           WRITE( counter, '(I3.3)')  ib
           CALL rrd_mpi_io( 'aerosol_number_tra_' // counter, tmp_3d )
           aerosol_number_tra(ib)%conc = tmp_3d
+       ENDDO
+    ENDIF
+
+    IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+       DO  ic = 1, nbins_aerosol * ncomponents_mass
+          WRITE( counter, '(I3.3)')  ic
+          CALL rrd_mpi_io( 'aerosol_mass_tire_' // counter, tmp_3d )
+          aerosol_mass_tire(ic)%conc = tmp_3d
+       ENDDO
+
+       DO  ib = 1, nbins_aerosol
+          WRITE( counter, '(I3.3)')  ib
+          CALL rrd_mpi_io( 'aerosol_number_tire_' // counter, tmp_3d )
+          aerosol_number_tire(ib)%conc = tmp_3d
        ENDDO
     ENDIF
 
@@ -3901,6 +4220,78 @@
        ENDDO
     ENDIF
 
+    CALL rd_mpi_io_check_array( 'ldsa_av_tire', found = array_found )
+    IF ( array_found )  THEN
+       IF ( .NOT. ALLOCATED( ldsa_av_tire ) )  ALLOCATE( ldsa_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+       CALL rrd_mpi_io( 'ldsa_av_tire', ldsa_av_tire )
+    ENDIF
+
+    CALL rd_mpi_io_check_array( 'nufp_av_tire', found = array_found )
+    IF ( array_found )  THEN
+       IF ( .NOT. ALLOCATED( nufp_av_tire ) )  ALLOCATE( nufp_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+       CALL rrd_mpi_io( 'nufp_av_tire', nufp_av_tire )
+    ENDIF
+
+    CALL rd_mpi_io_check_array( 'ntot_av_tire', found = array_found )
+    IF ( array_found )  THEN
+       IF ( .NOT. ALLOCATED( ntot_av_tire ) )  ALLOCATE( ntot_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+       CALL rrd_mpi_io( 'ntot_av_tire', ntot_av_tire )
+    ENDIF
+
+    CALL rd_mpi_io_check_array( 'pm01_av_tire', found = array_found )
+    IF ( array_found )  THEN
+       IF ( .NOT. ALLOCATED( pm01_av_tire ) )  ALLOCATE( pm01_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+       CALL rrd_mpi_io( 'pm01_av_tire', pm01_av_tire )
+    ENDIF
+
+    CALL rd_mpi_io_check_array( 'pm25_av_tire', found = array_found )
+    IF ( array_found )  THEN
+       IF ( .NOT. ALLOCATED( pm25_av_tire ) )  ALLOCATE( pm25_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+       CALL rrd_mpi_io( 'pm25_av_tire', pm25_av_tire )
+    ENDIF
+
+    CALL rd_mpi_io_check_array( 'pm10_av_tire', found = array_found )
+    IF ( array_found )  THEN
+       IF ( .NOT. ALLOCATED( pm10_av_tire ) )  ALLOCATE( pm10_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+       CALL rrd_mpi_io( 'pm10_av_tire', pm10_av_tire )
+    ENDIF
+
+    CALL rd_mpi_io_check_array( 'mbins_av_tire_001', found = array_found )
+    IF ( array_found )  THEN
+       IF ( .NOT. ALLOCATED( mbins_av_tire ) )  THEN
+          ALLOCATE( mbins_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg,1:nbins_aerosol) )
+       ENDIF
+       DO  ib = 1, nbins_aerosol
+          WRITE( counter, '(I3.3)')  ib
+          CALL rrd_mpi_io( 'mbins_av_tire_' // counter, tmp_3d )
+          mbins_av_tire(:,:,:,ib) = tmp_3d
+       ENDDO
+    ENDIF
+
+    CALL rd_mpi_io_check_array( 'nbins_av_tire_001', found = array_found )
+    IF ( array_found )  THEN
+       IF ( .NOT. ALLOCATED( nbins_av_tire ) )  THEN
+          ALLOCATE( nbins_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg,1:nbins_aerosol) )
+       ENDIF
+       DO  ib = 1, nbins_aerosol
+          WRITE( counter, '(I3.3)')  ib
+          CALL rrd_mpi_io( 'nbins_av_tire_' // counter, tmp_3d )
+          nbins_av_tire(:,:,:,ib) = tmp_3d
+       ENDDO
+    ENDIF
+
+    CALL rd_mpi_io_check_array( 's_mass_av_tire_001', found = array_found )
+    IF ( array_found )  THEN
+       IF ( .NOT. ALLOCATED( s_mass_av_tire ) )  THEN
+          ALLOCATE( s_mass_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg,1:maxspec) )
+       ENDIF
+       DO  ic = 1, maxspec
+          WRITE( counter, '(I3.3)')  ic
+          CALL rrd_mpi_io( 's_mass_av_tire_' // counter, tmp_3d )
+          s_mass_av_tire(:,:,:,ic) = tmp_3d
+       ENDDO
+    ENDIF
+
     CALL rd_mpi_io_check_array( 's_mass_av_001', found = array_found )
     IF ( array_found )  THEN
        IF ( .NOT. ALLOCATED( s_mass_av ) )  THEN
@@ -4035,6 +4426,18 @@
           ENDDO
        ENDIF
 
+       IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+          CALL wrd_write_string( 'aerosol_mass_tire' )
+          DO  ic = 1, nbins_aerosol * ncomponents_mass
+             WRITE ( 14 )  aerosol_mass_tire(ic)%conc
+          ENDDO
+
+          CALL wrd_write_string( 'aerosol_number_tire' )
+          DO  ib = 1, nbins_aerosol
+             WRITE ( 14 )  aerosol_number_tire(ib)%conc
+          ENDDO
+       ENDIF
+
        IF (  .NOT. salsa_gases_from_chem )  THEN
 
           IF ( ALLOCATED( salsa_gases_av ) )  THEN
@@ -4152,6 +4555,57 @@
           ENDDO
        ENDIF
 
+       IF ( ALLOCATED( ldsa_av_tire ) )  THEN
+          CALL wrd_write_string( 'ldsa_av_tire' )
+          WRITE ( 14 )  ldsa_av_tire
+       ENDIF
+
+       IF ( ALLOCATED( ntot_av_tire ) )  THEN
+          CALL wrd_write_string( 'ntot_av_tire' )
+          WRITE ( 14 )  ntot_av_tire
+       ENDIF
+
+       IF ( ALLOCATED( nufp_av_tire ) )  THEN
+          CALL wrd_write_string( 'nufp_av_tire' )
+          WRITE ( 14 )  nufp_av_tire
+       ENDIF
+
+       IF ( ALLOCATED( pm01_av_tire ) )  THEN
+          CALL wrd_write_string( 'pm01_av_tire' )
+          WRITE ( 14 )  pm01_av_tire
+       ENDIF
+
+       IF ( ALLOCATED( pm25_av_tire ) )  THEN
+          CALL wrd_write_string( 'pm25_av_tire' )
+          WRITE ( 14 )  pm25_av_tire
+       ENDIF
+
+       IF ( ALLOCATED( pm10_av_tire ) )  THEN
+          CALL wrd_write_string( 'pm10_av_tire' )
+          WRITE ( 14 )  pm10_av_tire
+       ENDIF
+
+       IF ( ALLOCATED( mbins_av_tire ) )  THEN
+          CALL wrd_write_string( 'mbins_av_tire' )
+          DO  ib = 1, nbins_aerosol
+             WRITE ( 14 )  mbins_av_tire(:,:,:,ib)
+          ENDDO
+       ENDIF
+
+       IF ( ALLOCATED( nbins_av_tire ) )  THEN
+          CALL wrd_write_string( 'nbins_av_tire' )
+          DO  ib = 1, nbins_aerosol
+             WRITE ( 14 )  nbins_av_tire(:,:,:,ib)
+          ENDDO
+       ENDIF
+
+       IF ( ALLOCATED( s_mass_av_tire ) )  THEN
+          CALL wrd_write_string( 's_mass_av_tire' )
+          DO  ic = 1, maxspec
+             WRITE ( 14 )  s_mass_av_tire(:,:,:,ic)
+          ENDDO
+       ENDIF
+
        IF ( .NOT. salsa_gases_from_chem )  THEN
           CALL wrd_write_string( 'salsa_gas' )
           DO  ig = 1, ngases_salsa
@@ -4186,6 +4640,20 @@
              WRITE( counter, '(I3.3)')  ib
              tmp_3d = aerosol_number_tra(ib)%conc
              CALL wrd_mpi_io( 'aerosol_number_tra_' // counter, tmp_3d )
+          ENDDO
+       ENDIF
+
+       IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+          DO  ic = 1, nbins_aerosol * ncomponents_mass
+             WRITE( counter, '(I3.3)')  ic
+             tmp_3d = aerosol_mass_tire(ic)%conc
+             CALL wrd_mpi_io( 'aerosol_mass_tire_' // counter, tmp_3d )
+          ENDDO
+
+          DO  ib = 1, nbins_aerosol
+             WRITE( counter, '(I3.3)')  ib
+             tmp_3d = aerosol_number_tire(ib)%conc
+             CALL wrd_mpi_io( 'aerosol_number_tire_' // counter, tmp_3d )
           ENDDO
        ENDIF
 
@@ -4257,6 +4725,37 @@
           ENDDO
        ENDIF
 
+       IF ( ALLOCATED( ldsa_av_tire ) )  CALL wrd_mpi_io( 'ldsa_av_tire', ldsa_av_tire )
+       IF ( ALLOCATED( ntot_av_tire ) )  CALL wrd_mpi_io( 'ntot_av_tire', ntot_av_tire )
+       IF ( ALLOCATED( nufp_av_tire ) )  CALL wrd_mpi_io( 'nufp_av_tire', nufp_av_tire )
+       IF ( ALLOCATED( pm01_av_tire ) )  CALL wrd_mpi_io( 'pm01_av_tire', pm01_av_tire )
+       IF ( ALLOCATED( pm25_av_tire ) )  CALL wrd_mpi_io( 'pm25_av_tire', pm25_av_tire )
+       IF ( ALLOCATED( pm10_av_tire ) )  CALL wrd_mpi_io( 'pm10_av_tire', pm10_av_tire )
+
+       IF ( ALLOCATED( mbins_av_tire ) )  THEN
+          DO  ib = 1, nbins_aerosol
+             WRITE( counter, '(I3.3)')  ib
+             tmp_3d = mbins_av_tire(:,:,:,ib)
+             CALL wrd_mpi_io( 'mbins_av_tire_' // counter, tmp_3d )
+          ENDDO
+       ENDIF
+
+       IF ( ALLOCATED( nbins_av_tire ) )  THEN
+          DO  ib = 1, nbins_aerosol
+             WRITE( counter, '(I3.3)')  ib
+             tmp_3d = nbins_av_tire(:,:,:,ib)
+             CALL wrd_mpi_io( 'nbins_av_tire_' // counter, tmp_3d )
+          ENDDO
+       ENDIF
+
+       IF ( ALLOCATED( s_mass_av_tire ) )  THEN
+          DO  ic = 1, maxspec
+             WRITE( counter, '(I3.3)')  ic
+             tmp_3d = s_mass_av_tire(:,:,:,ic)
+             CALL wrd_mpi_io( 's_mass_av_tire_' // counter, tmp_3d )
+          ENDDO
+       ENDIF
+
        IF ( ALLOCATED( s_mass_av ) )  THEN
           DO  ic = 1, ncomponents_mass
              WRITE( counter, '(I3.3)')  ic
@@ -4315,6 +4814,7 @@
     INTEGER(iwp) ::  k_wall  !< vertical index of topography top
     INTEGER(iwp) ::  k       !< loop index
     INTEGER(iwp) ::  nc_h2o  !< index of H2O in the prtcl index table
+    INTEGER(iwp) ::  ispec   !< aerosol species index for tire-wear mass tracking
     INTEGER(iwp) ::  pop     !< population index (1=non-traffic, 2=traffic)
     INTEGER(iwp) ::  ss      !< loop index
     INTEGER(iwp) ::  str     !< start index
@@ -4334,10 +4834,13 @@
     REAL(wp) ::  zgocnv  !< non-volatile OC
     REAL(wp) ::  zgocsv  !< semi-volatile OC
     REAL(wp) ::  zgso4_tra   !< traffic SO4
+    REAL(wp) ::  f_tire_so4 = 0.0_wp, f_tire_no3 = 0.0_wp, f_tire_nh3 = 0.0_wp,  &
+                 f_tire_oc  = 0.0_wp   !< non-tailpipe fraction of vapours
     REAL(wp) ::  zghno3_tra  !< traffic HNO3
     REAL(wp) ::  zgnh3_tra   !< traffic NH3
     REAL(wp) ::  zgocnv_tra  !< traffic non-volatile OC
     REAL(wp) ::  zgocsv_tra  !< traffic semi-volatile OC
+    REAL(wp) ::  tire_cond  !< total condensational increment (not attributed to tire wear)
 
 ! Method-2 (tagged subset): initial total gas, traffic fractions and condensation helper
     REAL(wp) ::  zgso4_0, zghno3_0, zgnh3_0, zgocnv_0, zgocsv_0  !< initial total gas (#/m3)
@@ -4900,6 +5403,26 @@
 !--    The traffic number cohort follows the total number change per bin (the average
 !--    particle in a bin coagulates/deposits at the same rate as the total).
 !--    *************************************************************************************
+!
+!--    Non-tailpipe fractions of the condensing vapours (at the start of the step).
+!--    Deliberately evaluated OUTSIDE the traffic branch: the tire tag is an
+!--    independent population, so is_tire must work with or without is_traffic.
+       IF ( is_tire  .AND.  salsa_gases_from_chem )  THEN
+          f_tire_so4 = chem_species(gas_index_chem(11))%conc(k,j,i) * ppm_to_nconc(k) /                 &
+                       MAX( zgso4_0, 1.0E-30_wp )
+          f_tire_no3 = chem_species(gas_index_chem(12))%conc(k,j,i) * ppm_to_nconc(k) /                 &
+                       MAX( zghno3_0, 1.0E-30_wp )
+          f_tire_nh3 = chem_species(gas_index_chem(13))%conc(k,j,i) * ppm_to_nconc(k) /                 &
+                       MAX( zgnh3_0, 1.0E-30_wp )
+          f_tire_oc  = ( chem_species(gas_index_chem(14))%conc(k,j,i) +                                 &
+                         chem_species(gas_index_chem(15))%conc(k,j,i) ) * ppm_to_nconc(k) /             &
+                       MAX( zgocnv_0 + zgocsv_0, 1.0E-30_wp )
+          f_tire_so4 = MAX( 0.0_wp, MIN( f_tire_so4, 1.0_wp ) )
+          f_tire_no3 = MAX( 0.0_wp, MIN( f_tire_no3, 1.0_wp ) )
+          f_tire_nh3 = MAX( 0.0_wp, MIN( f_tire_nh3, 1.0_wp ) )
+          f_tire_oc  = MAX( 0.0_wp, MIN( f_tire_oc,  1.0_wp ) )
+       ENDIF
+!
        IF ( is_traffic )  THEN
 !
 !--       Traffic fractions of the condensing vapours (at the start of the step)
@@ -5167,6 +5690,76 @@
           ENDDO
        ENDIF
 !
+!--    Tire-wear-tagged mass has no separate vapour pool. It follows the total
+!--    cohort through non-condensation changes; new condensate remains untagged.
+       IF ( is_tire )  THEN
+          DO ispec = 1, ncc
+             SELECT CASE ( TRIM( listspec(ispec) ) )
+                CASE ( 'SO4' )
+                   vc = 1
+                CASE ( 'OC' )
+                   vc = 2
+                CASE ( 'BC' )
+                   vc = 3
+                CASE ( 'DU' )
+                   vc = 4
+                CASE ( 'SS' )
+                   vc = 5
+                CASE ( 'NO' )
+                   vc = 6
+                CASE ( 'NH' )
+                   vc = 7
+                CASE ( 'PB' )
+                   vc = 8
+                CASE ( 'HG' )
+                   vc = 9
+                CASE ( 'NI' )
+                   vc = 10
+                CASE ( 'CD' )
+                   vc = 11
+                CASE ( 'AS' )
+                   vc = 12
+                CASE DEFAULT
+                   CYCLE
+             END SELECT
+             DO ib = 1, nbins_aerosol
+                ic = ( ispec - 1 ) * nbins_aerosol + ib
+                tire_cond = MAX( aero_after_cond(ib)%volc(vc) -                                 &
+                                     aero_before_cond(ib)%volc(vc), 0.0_wp )
+                IF ( aero_old(ib)%volc(vc) > 1.0E-30_wp )  THEN
+                   aerosol_mass_tire(ic)%conc(k,j,i) = aerosol_mass_tire(ic)%conc(k,j,i) *   &
+                      MAX( ( lo_aero(ib)%volc(vc) - tire_cond ) / aero_old(ib)%volc(vc), 0.0_wp )
+                ELSE
+                   aerosol_mass_tire(ic)%conc(k,j,i) = 0.0_wp
+                ENDIF
+!
+!--             Non-tailpipe share of the newly condensed vapour
+                IF ( vc == 1 )  aerosol_mass_tire(ic)%conc(k,j,i) =                                           &
+                     aerosol_mass_tire(ic)%conc(k,j,i) + f_tire_so4 * tire_cond * arhoh2so4 * flag
+                IF ( vc == 2 )  aerosol_mass_tire(ic)%conc(k,j,i) =                                           &
+                     aerosol_mass_tire(ic)%conc(k,j,i) + f_tire_oc  * tire_cond * arhooc   * flag
+                IF ( vc == 6 )  aerosol_mass_tire(ic)%conc(k,j,i) =                                           &
+                     aerosol_mass_tire(ic)%conc(k,j,i) + f_tire_no3 * tire_cond * arhohno3 * flag
+                IF ( vc == 7 )  aerosol_mass_tire(ic)%conc(k,j,i) =                                           &
+                     aerosol_mass_tire(ic)%conc(k,j,i) + f_tire_nh3 * tire_cond * arhonh3  * flag
+                aerosol_mass_tire(ic)%conc(k,j,i) = MAX( 0.0_wp, MIN(                            &
+                   aerosol_mass_tire(ic)%conc(k,j,i), aero_mass_ptr(ic)%conc(k,j,i) ) )
+             ENDDO
+          ENDDO
+!
+!--       The tagged number cohort follows the total number change in each bin.
+          DO ib = 1, nbins_aerosol
+             IF ( aero_old(ib)%numc > nclim )  THEN
+                aerosol_number_tire(ib)%conc(k,j,i) = aerosol_number_tire(ib)%conc(k,j,i) *  &
+                     lo_aero(ib)%numc / aero_old(ib)%numc
+             ELSE
+                aerosol_number_tire(ib)%conc(k,j,i) = 0.0_wp
+             ENDIF
+             aerosol_number_tire(ib)%conc(k,j,i) = MAX( 0.0_wp, MIN(                             &
+                aerosol_number_tire(ib)%conc(k,j,i), aero_num_ptr(ib)%conc(k,j,i) ) )
+          ENDDO
+       ENDIF
+!
 !--    Condensation of precursor gases
        IF ( lscndgas )  THEN
           IF ( salsa_gases_from_chem )  THEN
@@ -5232,6 +5825,31 @@
                   ( MAX( 0.0_wp, zgocsv_tra - f_tra_oc * MAX( ( zgocnv_0 - zgocnv ) +              &
                     ( zgocsv_0 - zgocsv ), 0.0_wp ) * zgocsv_tra / MAX( zgocnv_tra + zgocsv_tra,    &
                     1.0E-30_wp ) ) / ppm_to_nconc(k) - chem_species(ig)%conc(k,j,i) ) * flag
+             ENDIF
+!
+!
+!--          Non-tailpipe-tagged gas tendencies (evaluated independently of the
+!--          traffic tag).  The tagged vapour is left with the same share of the
+!--          remaining (post-condensation) TOTAL vapour that it had before
+!--          condensation, i.e. it is consumed by exactly its share of the
+!--          condensate.  With zero non-tailpipe gas emissions f_tire = 0 and the
+!--          tagged gases simply remain at zero.
+             IF ( is_tire  .AND.  salsa_gases_from_chem )  THEN
+                ig = gas_index_chem(11)
+                chem_species(ig)%conc(k,j,i) = chem_species(ig)%conc(k,j,i) +                         &
+                     ( f_tire_so4 * zgso4 / ppm_to_nconc(k) - chem_species(ig)%conc(k,j,i) ) * flag
+                ig = gas_index_chem(12)
+                chem_species(ig)%conc(k,j,i) = chem_species(ig)%conc(k,j,i) +                         &
+                     ( f_tire_no3 * zghno3 / ppm_to_nconc(k) - chem_species(ig)%conc(k,j,i) ) * flag
+                ig = gas_index_chem(13)
+                chem_species(ig)%conc(k,j,i) = chem_species(ig)%conc(k,j,i) +                         &
+                     ( f_tire_nh3 * zgnh3 / ppm_to_nconc(k) - chem_species(ig)%conc(k,j,i) ) * flag
+                ig = gas_index_chem(14)
+                chem_species(ig)%conc(k,j,i) = chem_species(ig)%conc(k,j,i) +                         &
+                     ( f_tire_oc * zgocnv / ppm_to_nconc(k) - chem_species(ig)%conc(k,j,i) ) * flag
+                ig = gas_index_chem(15)
+                chem_species(ig)%conc(k,j,i) = chem_species(ig)%conc(k,j,i) +                         &
+                     ( f_tire_oc * zgocsv / ppm_to_nconc(k) - chem_species(ig)%conc(k,j,i) ) * flag
              ENDIF
 
           ELSE
@@ -6184,6 +6802,27 @@
                    surf%answs(m,ib) = aerosol_number(ib)%source(j,i) - MAX( 0.0_wp,                 &
                                       depo_sum(ib) * norm_fac * aerosol_number(ib)%conc(k,j,i) )
                 ENDIF
+                IF ( is_tire )  THEN
+                   IF ( PRESENT( surf_id ) )  THEN
+                      IF ( surf_id == 1 )  THEN
+                         zero_answs_tire_lsm(m,ib) = aerosol_number_tire(ib)%source(j,i) -    &
+                            MAX( 0.0_wp, depo_sum(ib) * norm_fac *                                  &
+                                 aerosol_number_tire(ib)%conc(k,j,i) )
+                      ELSEIF ( surf_id == 2 )  THEN
+                         zero_answs_tire_usm(m,ib) = aerosol_number_tire(ib)%source(j,i) -    &
+                            MAX( 0.0_wp, depo_sum(ib) * norm_fac *                                  &
+                                 aerosol_number_tire(ib)%conc(k,j,i) )
+                      ELSE
+                         zero_answs_tire_def(m,ib) = aerosol_number_tire(ib)%source(j,i) -   &
+                            MAX( 0.0_wp, depo_sum(ib) * norm_fac *                                  &
+                                 aerosol_number_tire(ib)%conc(k,j,i) )
+                      ENDIF
+                   ELSE
+                      zero_answs_tire_def(m,ib) = aerosol_number_tire(ib)%source(j,i) -      &
+                         MAX( 0.0_wp, depo_sum(ib) * norm_fac *                                     &
+                              aerosol_number_tire(ib)%conc(k,j,i) )
+                   ENDIF
+                ENDIF
                 DO  ic = 1, ncomponents_mass
                    icc = ( ic - 1 ) * nbins_aerosol + ib
                    IF ( is_traffic )  THEN
@@ -6218,12 +6857,67 @@
                       surf%amsws(m,icc) = aerosol_mass(icc)%source(j,i) - MAX( 0.0_wp,              &
                                           depo_sum(ib) *  norm_fac * aerosol_mass(icc)%conc(k,j,i) )
                    ENDIF
+                   IF ( is_tire )  THEN
+                      IF ( PRESENT( surf_id ) )  THEN
+                         IF ( surf_id == 1 )  THEN
+                            zero_amsws_tire_lsm(m,icc) = aerosol_mass_tire(icc)%source(j,i) - &
+                               MAX( 0.0_wp, depo_sum(ib) * norm_fac *                                &
+                                    aerosol_mass_tire(icc)%conc(k,j,i) )
+                         ELSEIF ( surf_id == 2 )  THEN
+                            zero_amsws_tire_usm(m,icc) = aerosol_mass_tire(icc)%source(j,i) - &
+                               MAX( 0.0_wp, depo_sum(ib) * norm_fac *                                &
+                                    aerosol_mass_tire(icc)%conc(k,j,i) )
+                         ELSE
+                            zero_amsws_tire_def(m,icc) = aerosol_mass_tire(icc)%source(j,i) - &
+                               MAX( 0.0_wp, depo_sum(ib) * norm_fac *                                &
+                                    aerosol_mass_tire(icc)%conc(k,j,i) )
+                         ENDIF
+                      ELSE
+                         zero_amsws_tire_def(m,icc) = aerosol_mass_tire(icc)%source(j,i) -   &
+                            MAX( 0.0_wp, depo_sum(ib) * norm_fac *                                  &
+                                 aerosol_mass_tire(icc)%conc(k,j,i) )
+                      ENDIF
+                   ENDIF
                 ENDDO  ! ic
              ELSE
                 surf%answs(m,ib) = -depo_sum(ib) * norm_fac * aerosol_number(ib)%conc(k,j,i)
+                IF ( is_tire )  THEN
+                   IF ( PRESENT( surf_id ) )  THEN
+                      IF ( surf_id == 1 )  THEN
+                         zero_answs_tire_lsm(m,ib) = -depo_sum(ib) * norm_fac *                &
+                            aerosol_number_tire(ib)%conc(k,j,i)
+                      ELSEIF ( surf_id == 2 )  THEN
+                         zero_answs_tire_usm(m,ib) = -depo_sum(ib) * norm_fac *                &
+                            aerosol_number_tire(ib)%conc(k,j,i)
+                      ELSE
+                         zero_answs_tire_def(m,ib) = -depo_sum(ib) * norm_fac *                &
+                            aerosol_number_tire(ib)%conc(k,j,i)
+                      ENDIF
+                   ELSE
+                      zero_answs_tire_def(m,ib) = -depo_sum(ib) * norm_fac *                   &
+                         aerosol_number_tire(ib)%conc(k,j,i)
+                   ENDIF
+                ENDIF
                 DO  ic = 1, ncomponents_mass
                    icc = ( ic - 1 ) * nbins_aerosol + ib
                    surf%amsws(m,icc) = -depo_sum(ib) *  norm_fac * aerosol_mass(icc)%conc(k,j,i)
+                   IF ( is_tire )  THEN
+                      IF ( PRESENT( surf_id ) )  THEN
+                         IF ( surf_id == 1 )  THEN
+                            zero_amsws_tire_lsm(m,icc) = -depo_sum(ib) * norm_fac *             &
+                               aerosol_mass_tire(icc)%conc(k,j,i)
+                         ELSEIF ( surf_id == 2 )  THEN
+                            zero_amsws_tire_usm(m,icc) = -depo_sum(ib) * norm_fac *             &
+                               aerosol_mass_tire(icc)%conc(k,j,i)
+                         ELSE
+                            zero_amsws_tire_def(m,icc) = -depo_sum(ib) * norm_fac *             &
+                               aerosol_mass_tire(icc)%conc(k,j,i)
+                         ENDIF
+                      ELSE
+                         zero_amsws_tire_def(m,icc) = -depo_sum(ib) * norm_fac *                &
+                            aerosol_mass_tire(icc)%conc(k,j,i)
+                      ENDIF
+                   ENDIF
                 ENDDO  ! ic
              ENDIF
           ENDDO  ! ib
@@ -6273,6 +6967,9 @@
                    surf%answs(m,ib) = aerosol_number(ib)%source(j,i) - MAX( 0.0_wp,                 &
                                       depo(ib) * norm_fac * aerosol_number(ib)%conc(k,j,i) )
                 ENDIF
+                IF ( is_tire )  zero_answs_tire_def(m,ib) =                                &
+                   aerosol_number_tire(ib)%source(j,i) - MAX( 0.0_wp,                          &
+                   depo(ib) * norm_fac * aerosol_number_tire(ib)%conc(k,j,i) )
                 DO  ic = 1, ncomponents_mass
                    icc = ( ic - 1 ) * nbins_aerosol + ib
                    IF ( is_traffic )  THEN
@@ -6290,12 +6987,19 @@
                       surf%amsws(m,icc) = aerosol_mass(icc)%source(j,i) - MAX( 0.0_wp,              &
                                           depo(ib) *  norm_fac * aerosol_mass(icc)%conc(k,j,i) )
                    ENDIF
+                   IF ( is_tire )  zero_amsws_tire_def(m,icc) =                            &
+                      aerosol_mass_tire(icc)%source(j,i) - MAX( 0.0_wp,                        &
+                      depo(ib) * norm_fac * aerosol_mass_tire(icc)%conc(k,j,i) )
                 ENDDO  ! ic
              ELSE
                 surf%answs(m,ib) = -depo(ib) * norm_fac * aerosol_number(ib)%conc(k,j,i)
+                IF ( is_tire )  zero_answs_tire_def(m,ib) = -depo(ib) * norm_fac *         &
+                   aerosol_number_tire(ib)%conc(k,j,i)
                 DO  ic = 1, ncomponents_mass
                    icc = ( ic - 1 ) * nbins_aerosol + ib
                    surf%amsws(m,icc) = -depo(ib) *  norm_fac * aerosol_mass(icc)%conc(k,j,i)
+                   IF ( is_tire )  zero_amsws_tire_def(m,icc) = -depo(ib) * norm_fac *    &
+                      aerosol_mass_tire(icc)%conc(k,j,i)
                 ENDDO  ! ic
              ENDIF
           ENDDO  ! ib
@@ -9503,25 +10207,33 @@
     REAL(wp), DIMENSION(nzb:nzt+1) ::  in_p          !< pressure
     REAL(wp), DIMENSION(nzb:nzt+1) ::  in_t          !< temperature (K)
     REAL(wp), DIMENSION(nzb:nzt+1) ::  flag_zddry_tra !< flag to mask zddry for traffic
+    REAL(wp), DIMENSION(nzb:nzt+1) ::  flag_zddry_tire !< tire-wear small-particle flag
     REAL(wp), DIMENSION(nzb:nzt+1) ::  mcsum          !< sum of mass concentration
     REAL(wp), DIMENSION(nzb:nzt+1) ::  mcsum_tra      !< sum of traffic mass concentration
+    REAL(wp), DIMENSION(nzb:nzt+1) ::  mcsum_tire !< sum of tire-wear mass concentration
     REAL(wp), DIMENSION(nzb:nzt+1) ::  ppm_to_nconc   !< Conversion factor: ppm to #/m3
     REAL(wp), DIMENSION(nzb:nzt+1) ::  zddry          !< particle dry diameter
     REAL(wp), DIMENSION(nzb:nzt+1) ::  zddry_tra      !< traffic particle dry diameter
+    REAL(wp), DIMENSION(nzb:nzt+1) ::  zddry_tire !< tire-wear particle dry diameter
     REAL(wp), DIMENSION(nzb:nzt+1) ::  zvol           !< particle volume
     REAL(wp), DIMENSION(nzb:nzt+1) ::  zvol_tra       !< traffic particle volume
+    REAL(wp), DIMENSION(nzb:nzt+1) ::  zvol_tire  !< tire-wear particle volume
 
 
     flag_zddry      = 0.0_wp
     flag_zddry_tra  = 0.0_wp
+    flag_zddry_tire = 0.0_wp
     in_adn          = 0.0_wp
     in_p            = 0.0_wp
     in_t            = 0.0_wp
     mcsum_tra       = 0.0_wp
+    mcsum_tire  = 0.0_wp
     ppm_to_nconc    = 1.0_wp
     zddry           = 0.0_wp
     zddry_tra       = 0.0_wp
+    zddry_tire  = 0.0_wp
     zvol_tra        = 0.0_wp
+    zvol_tire   = 0.0_wp
     zvol         = 0.0_wp
 
     !$OMP MASTER
@@ -9584,6 +10296,32 @@
              ENDIF
           ENDDO
        ENDIF
+       ENDIF
+!
+!--    Also clip and validate the tire-wear-tagged cohort.
+       IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+          aerosol_number_tire(ib)%conc(:,j,i) = MAX( nclim,                                   &
+             aerosol_number_tire(ib)%conc(:,j,i) ) * flag
+          mcsum_tire = 0.0_wp
+          DO ic = 1, ncomponents_mass
+             icc = ( ic - 1 ) * nbins_aerosol + ib
+             mcsum_tire = mcsum_tire + aerosol_mass_tire(icc)%conc(:,j,i) * flag
+             aerosol_mass_tire(icc)%conc(:,j,i) = MAX( mclim,                                 &
+                aerosol_mass_tire(icc)%conc(:,j,i) ) * flag
+          ENDDO
+          IF ( ANY( aerosol_number_tire(ib)%conc(:,j,i) > nclim .AND.                          &
+                    mcsum_tire <= 0.0_wp ) )  THEN
+             DO k = nzb+1, nzt
+                IF ( aerosol_number_tire(ib)%conc(k,j,i) >= nclim .AND.                        &
+                     mcsum_tire(k) <= 0.0_wp )  THEN
+                   aerosol_number_tire(ib)%conc(k,j,i) = nclim * flag(k)
+                   DO ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      aerosol_mass_tire(icc)%conc(k,j,i) = mclim * flag(k)
+                   ENDDO
+                ENDIF
+             ENDDO
+          ENDIF
        ENDIF
 !
 !--    Update aerosol particle radius
@@ -9719,6 +10457,27 @@
        aerosol_number_tra(ib)%conc(:,j,i) = MERGE( nclim * flag, aerosol_number_tra(ib)%conc(:,j,i), &
                                                    flag_zddry_tra > 0.0_wp )
        ENDIF  ! ALLOCATED( aerosol_number_tra )
+!
+!--    Remove tire-wear particles that fall below the minimum dry diameter.
+       IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+          zvol_tire = 0.0_wp
+          DO ic = 1, ncomponents_mass - 1
+             icc = ( ic - 1 ) * nbins_aerosol + ib
+             zvol_tire = zvol_tire + aerosol_mass_tire(icc)%conc(:,j,i)
+          ENDDO
+          zvol_tire = zvol_tire / arhoh2so4
+          zddry_tire = ( zvol_tire / MAX( nclim,                                  &
+             aerosol_number_tire(ib)%conc(:,j,i) ) / api6 )**0.33333333_wp
+          flag_zddry_tire = MERGE( 1.0_wp, 0.0_wp, ( zddry_tire < 1.0E-10_wp .AND.       &
+             aerosol_number_tire(ib)%conc(:,j,i) > nclim ) )
+          DO ic = 1, ncomponents_mass
+             icc = ( ic - 1 ) * nbins_aerosol + ib
+             aerosol_mass_tire(icc)%conc(:,j,i) = MERGE( mclim * flag,                       &
+                aerosol_mass_tire(icc)%conc(:,j,i), flag_zddry_tire > 0.0_wp )
+          ENDDO
+          aerosol_number_tire(ib)%conc(:,j,i) = MERGE( nclim * flag,                          &
+             aerosol_number_tire(ib)%conc(:,j,i), flag_zddry_tire > 0.0_wp )
+       ENDIF
 !
        ra_dry(:,j,i,ib) = MAX( 1.0E-10_wp, 0.5_wp * zddry )
 
@@ -9913,6 +10672,17 @@
                       ENDDO
                    ENDDO
                 ENDIF
+                IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+                   DO  ib = 1, nbins_aerosol
+                      CALL exchange_horiz( aerosol_number_tire(ib)%conc, nbgp,                  &
+                                           alternative_communicator = communicator_salsa )
+                      DO  ic = 1, ncomponents_mass
+                         icc = ( ic - 1 ) * nbins_aerosol + ib
+                         CALL exchange_horiz( aerosol_mass_tire(icc)%conc, nbgp,               &
+                                              alternative_communicator = communicator_salsa )
+                      ENDDO
+                   ENDDO
+                ENDIF
                 IF ( .NOT. salsa_gases_from_chem )  THEN
                    DO  ig = 1, ngases_salsa
                       CALL exchange_horiz( salsa_gas(ig)%conc, nbgp,                               &
@@ -9952,6 +10722,17 @@
                    ENDDO
                 ENDDO
              ENDIF
+             IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   CALL exchange_horiz( aerosol_number_tire(ib)%conc_p, nbgp,                   &
+                                        alternative_communicator = communicator_salsa )
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      CALL exchange_horiz( aerosol_mass_tire(icc)%conc_p, nbgp,                &
+                                           alternative_communicator = communicator_salsa )
+                   ENDDO
+                ENDDO
+             ENDIF
              IF ( .NOT. salsa_gases_from_chem )  THEN
                 DO  ig = 1, ngases_salsa
                    CALL exchange_horiz( salsa_gas(ig)%conc_p, nbgp,                                &
@@ -9979,6 +10760,17 @@
                    DO  ic = 1, ncomponents_mass
                       icc = ( ic - 1 ) * nbins_aerosol + ib
                       CALL exchange_horiz( aerosol_mass_tra(icc)%conc, nbgp,                        &
+                                           alternative_communicator = communicator_salsa )
+                   ENDDO
+                ENDDO
+             ENDIF
+             IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   CALL exchange_horiz( aerosol_number_tire(ib)%conc, nbgp,                     &
+                                        alternative_communicator = communicator_salsa )
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      CALL exchange_horiz( aerosol_mass_tire(icc)%conc, nbgp,                  &
                                            alternative_communicator = communicator_salsa )
                    ENDDO
                 ENDDO
@@ -10065,6 +10857,29 @@
        ENDDO  ! ib
        ENDIF  ! is_traffic
 !
+!--    Aerosol number and mass (tire wear)
+       IF ( is_tire )  THEN
+          DO  ib = 1, nbins_aerosol
+             CALL salsa_tendency( 'aerosol_number_tire', aerosol_number_tire(ib)%conc_p,   &
+                                  aerosol_number_tire(ib)%conc,                                 &
+                                  aerosol_number_tire(ib)%tconc_m, i, j, i_omp_start, tn,      &
+                                  ib, ib, aerosol_number_tire(ib)%flux_s,                       &
+                                  aerosol_number_tire(ib)%diss_s, aerosol_number_tire(ib)%flux_l, &
+                                  aerosol_number_tire(ib)%diss_l,                               &
+                                  aerosol_number_tire(ib)%init, .TRUE. )
+             DO  ic = 1, ncomponents_mass
+                icc = ( ic - 1 ) * nbins_aerosol + ib
+                CALL salsa_tendency( 'aerosol_mass_tire', aerosol_mass_tire(icc)%conc_p,   &
+                                     aerosol_mass_tire(icc)%conc,                              &
+                                     aerosol_mass_tire(icc)%tconc_m, i, j, i_omp_start, tn,   &
+                                     ib, ic, aerosol_mass_tire(icc)%flux_s,                    &
+                                     aerosol_mass_tire(icc)%diss_s, aerosol_mass_tire(icc)%flux_l, &
+                                     aerosol_mass_tire(icc)%diss_l,                            &
+                                     aerosol_mass_tire(icc)%init, .TRUE. )
+             ENDDO
+          ENDDO
+       ENDIF
+!
 !--    Gases
        IF ( .NOT. salsa_gases_from_chem )  THEN
 
@@ -10141,6 +10956,29 @@
           ENDDO  ! ic
        ENDDO  ! ib
        ENDIF  ! is_traffic
+!
+!--    Aerosol number and mass (tire wear)
+       IF ( is_tire )  THEN
+          DO  ib = 1, nbins_aerosol
+             sums_salsa_ws_l = aerosol_number_tire(ib)%sums_ws_l
+             CALL salsa_tendency( 'aerosol_number_tire',                                     &
+                                  aerosol_number_tire(ib)%conc_p,                             &
+                                  aerosol_number_tire(ib)%conc,                               &
+                                  aerosol_number_tire(ib)%tconc_m, ib, ib,                    &
+                                  aerosol_number_tire(ib)%init, .TRUE. )
+             aerosol_number_tire(ib)%sums_ws_l = sums_salsa_ws_l
+             DO  ic = 1, ncomponents_mass
+                icc = ( ic - 1 ) * nbins_aerosol + ib
+                sums_salsa_ws_l = aerosol_mass_tire(icc)%sums_ws_l
+                CALL salsa_tendency( 'aerosol_mass_tire',                                    &
+                                     aerosol_mass_tire(icc)%conc_p,                            &
+                                     aerosol_mass_tire(icc)%conc,                              &
+                                     aerosol_mass_tire(icc)%tconc_m, ib, ic,                   &
+                                     aerosol_mass_tire(icc)%init, .TRUE. )
+                aerosol_mass_tire(icc)%sums_ws_l = sums_salsa_ws_l
+             ENDDO
+          ENDDO
+       ENDIF
 !
 !--    Gases
        IF ( .NOT. salsa_gases_from_chem )  THEN
@@ -10247,6 +11085,9 @@
 !--       Traffic: use traffic surface flux arrays (pop=2), with per-bin flux
           CALL diffusion_s( i, j, rs, zero_answs_top(:,ib), zero_answs_def(:,ib),                   &
                             zero_answs_lsm(:,ib), zero_answs_usm(:,ib) )
+       CASE ( 'aerosol_number_tire' )
+          CALL diffusion_s( i, j, rs, zero_answs_tire_top(:,ib), zero_answs_tire_def(:,ib), &
+                            zero_answs_tire_lsm(:,ib), zero_answs_tire_usm(:,ib) )
        CASE ( 'aerosol_mass' )
           CALL diffusion_s( i, j, rs, surf_top%amsws(:,icc), surf_def%amsws(:,icc),                &
                             surf_lsm%amsws(:,icc), surf_usm%amsws(:,icc) )
@@ -10255,6 +11096,10 @@
 !--       Traffic: use traffic surface flux arrays (pop=2), with per-bin flux
           CALL diffusion_s( i, j, rs, zero_amsws_top(:,icc), zero_amsws_def(:,icc),                 &
                             zero_amsws_lsm(:,icc), zero_amsws_usm(:,icc) )
+       CASE ( 'aerosol_mass_tire' )
+          CALL diffusion_s( i, j, rs, zero_amsws_tire_top(:,icc),                              &
+                            zero_amsws_tire_def(:,icc), zero_amsws_tire_lsm(:,icc),        &
+                            zero_amsws_tire_usm(:,icc) )
        CASE ( 'salsa_gas' )
           CALL diffusion_s( i, j, rs, surf_top%gtsws(:,ib), surf_def%gtsws(:,ib),                  &
                             surf_lsm%gtsws(:,ib), surf_usm%gtsws(:,ib) )
@@ -10285,6 +11130,8 @@
 !--    Additional safety clip for _tra arrays to prevent negative output
        IF ( id == 'aerosol_mass_tra' .AND. rs_p(k,j,i) < mclim )  rs_p(k,j,i) = mclim
        IF ( id == 'aerosol_number_tra' .AND. rs_p(k,j,i) < nclim )  rs_p(k,j,i) = nclim
+       IF ( id == 'aerosol_mass_tire' .AND. rs_p(k,j,i) < mclim )  rs_p(k,j,i) = mclim
+       IF ( id == 'aerosol_number_tire' .AND. rs_p(k,j,i) < nclim )  rs_p(k,j,i) = nclim
     ENDDO
 !
 !-- Calculate tendencies for the next Runge-Kutta step
@@ -10390,6 +11237,11 @@
 !--       Traffic: use traffic surface flux arrays (pop=2), with per-bin flux
           CALL diffusion_s( rs, zero_answs_top(:,ib), zero_answs_def(:,ib),                         &
                             zero_answs_lsm(:,ib), zero_answs_usm(:,ib) )
+       CASE ( 'aerosol_number_tire' )
+!
+!--       Tire-wear / road-dust tag: use the tire-wear surface flux arrays
+          CALL diffusion_s( rs, zero_answs_tire_top(:,ib), zero_answs_tire_def(:,ib),        &
+                            zero_answs_tire_lsm(:,ib), zero_answs_tire_usm(:,ib) )
        CASE ( 'aerosol_mass' )
           CALL diffusion_s( rs, surf_top%amsws(:,icc), surf_def%amsws(:,icc),                      &
                             surf_lsm%amsws(:,icc), surf_usm%amsws(:,icc) )
@@ -10398,6 +11250,11 @@
 !--       Traffic: use traffic surface flux arrays (pop=2), with per-bin flux
           CALL diffusion_s( rs, zero_amsws_top(:,icc), zero_amsws_def(:,icc),                       &
                             zero_amsws_lsm(:,icc), zero_amsws_usm(:,icc) )
+       CASE ( 'aerosol_mass_tire' )
+!
+!--       Tire-wear / road-dust tag: use the tire-wear surface flux arrays
+          CALL diffusion_s( rs, zero_amsws_tire_top(:,icc), zero_amsws_tire_def(:,icc),      &
+                            zero_amsws_tire_lsm(:,icc), zero_amsws_tire_usm(:,icc) )
        CASE ( 'salsa_gas' )
           CALL diffusion_s( rs, surf_top%gtsws(:,ib), surf_def%gtsws(:,ib), surf_lsm%gtsws(:,ib),  &
                             surf_usm%gtsws(:,ib) )
@@ -10433,9 +11290,11 @@
                 rs_p(k,j,i) = 0.1_wp * rs(k,j,i)
              ENDIF
 !
-!--          Additional safety clip for _tra arrays to prevent negative output
+!--          Additional safety clip for the tagged cohorts to prevent negative output
              IF ( id == 'aerosol_mass_tra' .AND. rs_p(k,j,i) < mclim )  rs_p(k,j,i) = mclim
              IF ( id == 'aerosol_number_tra' .AND. rs_p(k,j,i) < nclim )  rs_p(k,j,i) = nclim
+             IF ( id == 'aerosol_mass_tire' .AND. rs_p(k,j,i) < mclim )  rs_p(k,j,i) = mclim
+             IF ( id == 'aerosol_number_tire' .AND. rs_p(k,j,i) < nclim )  rs_p(k,j,i) = nclim
           ENDDO
        ENDDO
     ENDDO
@@ -10527,6 +11386,17 @@
                       ENDDO
                    ENDDO
                 ENDIF
+                IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+                   DO  ib = 1, nbins_aerosol
+                      aerosol_number_tire(ib)%conc_p(k+bc_hv%koff(m),j+bc_hv%joff(m),i+bc_hv%ioff(m)) = &
+                               aerosol_number_tire(ib)%conc(k+bc_hv%koff(m),j+bc_hv%joff(m),i+bc_hv%ioff(m))
+                      DO  ic = 1, ncomponents_mass
+                         icc = ( ic - 1 ) * nbins_aerosol + ib
+                         aerosol_mass_tire(icc)%conc_p(k+bc_hv%koff(m),j+bc_hv%joff(m),i+bc_hv%ioff(m)) = &
+                               aerosol_mass_tire(icc)%conc(k+bc_hv%koff(m),j+bc_hv%joff(m),i+bc_hv%ioff(m))
+                      ENDDO
+                   ENDDO
+                ENDIF
                 IF ( .NOT. salsa_gases_from_chem )  THEN
                    DO  ig = 1, ngases_salsa
                       salsa_gas(ig)%conc_p(k+bc_hv%koff(m),j+bc_hv%joff(m),i+bc_hv%ioff(m)) =      &
@@ -10567,6 +11437,17 @@
                       ENDDO
                    ENDDO
                 ENDIF
+                IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+                   DO  ib = 1, nbins_aerosol
+                      aerosol_number_tire(ib)%conc_p(k+bc_hv%koff(m),j+bc_hv%joff(m),i+bc_hv%ioff(m)) = &
+                                                               aerosol_number_tire(ib)%conc_p(k,j,i)
+                      DO  ic = 1, ncomponents_mass
+                         icc = ( ic - 1 ) * nbins_aerosol + ib
+                         aerosol_mass_tire(icc)%conc_p(k+bc_hv%koff(m),j+bc_hv%joff(m),i+bc_hv%ioff(m)) = &
+                                                               aerosol_mass_tire(icc)%conc_p(k,j,i)
+                      ENDDO
+                   ENDDO
+                ENDIF
                 IF ( .NOT. salsa_gases_from_chem ) THEN
                    DO  ig = 1, ngases_salsa
                       salsa_gas(ig)%conc_p(k+bc_hv%koff(m),j+bc_hv%joff(m),i+bc_hv%ioff(m)) =      &
@@ -10598,6 +11479,15 @@
                    ENDDO
                 ENDDO
              ENDIF
+             IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   aerosol_number_tire(ib)%conc_p(nzt+1,:,:) = aerosol_number_tire(ib)%conc(nzt+1,:,:)
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      aerosol_mass_tire(icc)%conc_p(nzt+1,:,:) = aerosol_mass_tire(icc)%conc(nzt+1,:,:)
+                   ENDDO
+                ENDDO
+             ENDIF
              IF ( .NOT. salsa_gases_from_chem )  THEN
                 DO  ig = 1, ngases_salsa
                    salsa_gas(ig)%conc_p(nzt+1,:,:) = salsa_gas(ig)%conc(nzt+1,:,:)
@@ -10619,6 +11509,15 @@
                    DO  ic = 1, ncomponents_mass
                       icc = ( ic - 1 ) * nbins_aerosol + ib
                       aerosol_mass_tra(icc)%conc_p(nzt+1,:,:) = aerosol_mass_tra(icc)%conc_p(nzt,:,:)
+                   ENDDO
+                ENDDO
+             ENDIF
+             IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   aerosol_number_tire(ib)%conc_p(nzt+1,:,:) = aerosol_number_tire(ib)%conc_p(nzt,:,:)
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      aerosol_mass_tire(icc)%conc_p(nzt+1,:,:) = aerosol_mass_tire(icc)%conc_p(nzt,:,:)
                    ENDDO
                 ENDDO
              ENDIF
@@ -10645,6 +11544,15 @@
                    DO  ic = 1, ncomponents_mass
                       icc = ( ic - 1 ) * nbins_aerosol + ib
                       aerosol_mass_tra(icc)%conc_p(nzt+1,:,:) = aerosol_mass_tra(icc)%conc_p(nzt,:,:)
+                   ENDDO
+                ENDDO
+             ENDIF
+             IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   aerosol_number_tire(ib)%conc_p(nzt+1,:,:) = aerosol_number_tire(ib)%conc_p(nzt,:,:)
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      aerosol_mass_tire(icc)%conc_p(nzt+1,:,:) = aerosol_mass_tire(icc)%conc_p(nzt,:,:)
                    ENDDO
                 ENDDO
              ENDIF
@@ -10697,6 +11605,25 @@
                    ENDDO
                 ENDDO
              ENDIF
+             IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   DO  i = nxlg, nxrg
+                      DO  k = nzb+1, nzt
+                         flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nys-1,i), 0 ) )
+                         aerosol_number_tire(ib)%conc_p(k,nys-1,i) = aerosol_number_tire(ib)%init(k) * flag
+                      ENDDO
+                   ENDDO
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      DO  i = nxlg, nxrg
+                         DO  k = nzb+1, nzt
+                            flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nys-1,i), 0 ) )
+                            aerosol_mass_tire(icc)%conc_p(k,nys-1,i) = aerosol_mass_tire(icc)%init(k) * flag
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ENDIF
              IF ( .NOT. salsa_gases_from_chem )  THEN
                 DO  ig = 1, ngases_salsa
                    DO  i = nxlg, nxrg
@@ -10741,6 +11668,25 @@
                          DO  k = nzb+1, nzt
                             flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nys-1,i), 0 ) )
                             aerosol_mass_tra(icc)%conc_p(k,nys-1,i) = aerosol_mass_tra(icc)%conc_p(k,nys,i) * flag
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ENDIF
+             IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   DO  i = nxlg, nxrg
+                      DO  k = nzb+1, nzt
+                         flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nys-1,i), 0 ) )
+                         aerosol_number_tire(ib)%conc_p(k,nys-1,i) = aerosol_number_tire(ib)%conc_p(k,nys,i) * flag
+                      ENDDO
+                   ENDDO
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      DO  i = nxlg, nxrg
+                         DO  k = nzb+1, nzt
+                            flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nys-1,i), 0 ) )
+                            aerosol_mass_tire(icc)%conc_p(k,nys-1,i) = aerosol_mass_tire(icc)%conc_p(k,nys,i) * flag
                          ENDDO
                       ENDDO
                    ENDDO
@@ -10797,6 +11743,25 @@
                    ENDDO
                 ENDDO
              ENDIF
+             IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   DO  i = nxlg, nxrg
+                      DO  k = nzb+1, nzt
+                         flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nyn+1,i), 0 ) )
+                         aerosol_number_tire(ib)%conc_p(k,nyn+1,i) = aerosol_number_tire(ib)%init(k) * flag
+                      ENDDO
+                   ENDDO
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      DO  i = nxlg, nxrg
+                         DO  k = nzb+1, nzt
+                            flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nyn+1,i), 0 ) )
+                            aerosol_mass_tire(icc)%conc_p(k,nyn+1,i) = aerosol_mass_tire(icc)%init(k) * flag
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ENDIF
              IF ( .NOT. salsa_gases_from_chem )  THEN
                 DO  ig = 1, ngases_salsa
                    DO  i = nxlg, nxrg
@@ -10841,6 +11806,25 @@
                          DO  k = nzb+1, nzt
                             flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nyn+1,i), 0 ) )
                             aerosol_mass_tra(icc)%conc_p(k,nyn+1,i) = aerosol_mass_tra(icc)%conc_p(k,nyn,i) * flag
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ENDIF
+             IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   DO  i = nxlg, nxrg
+                      DO  k = nzb+1, nzt
+                         flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nyn+1,i), 0 ) )
+                         aerosol_number_tire(ib)%conc_p(k,nyn+1,i) = aerosol_number_tire(ib)%conc_p(k,nyn,i) * flag
+                      ENDDO
+                   ENDDO
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      DO  i = nxlg, nxrg
+                         DO  k = nzb+1, nzt
+                            flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nyn+1,i), 0 ) )
+                            aerosol_mass_tire(icc)%conc_p(k,nyn+1,i) = aerosol_mass_tire(icc)%conc_p(k,nyn,i) * flag
                          ENDDO
                       ENDDO
                    ENDDO
@@ -10897,6 +11881,25 @@
                    ENDDO
                 ENDDO
              ENDIF
+             IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   DO  j = nysg, nyng
+                      DO  k = nzb+1, nzt
+                         flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,nxl-1), 0 ) )
+                         aerosol_number_tire(ib)%conc_p(k,j,nxl-1) = aerosol_number_tire(ib)%init(k) * flag
+                      ENDDO
+                   ENDDO
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      DO  j = nysg, nyng
+                         DO  k = nzb+1, nzt
+                            flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,nxl-1), 0 ) )
+                            aerosol_mass_tire(icc)%conc_p(k,j,nxl-1) = aerosol_mass_tire(icc)%init(k) * flag
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ENDIF
              IF ( .NOT. salsa_gases_from_chem )  THEN
                 DO  ig = 1, ngases_salsa
                    DO  j = nysg, nyng
@@ -10941,6 +11944,25 @@
                          DO  k = nzb+1, nzt
                             flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,nxl-1), 0 ) )
                             aerosol_mass_tra(icc)%conc_p(k,j,nxl-1) = aerosol_mass_tra(icc)%conc_p(k,j,nxl) * flag
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ENDIF
+             IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   DO  j = nysg, nyng
+                      DO  k = nzb+1, nzt
+                         flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,nxl-1), 0 ) )
+                         aerosol_number_tire(ib)%conc_p(k,j,nxl-1) = aerosol_number_tire(ib)%conc_p(k,j,nxl) * flag
+                      ENDDO
+                   ENDDO
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      DO  j = nysg, nyng
+                         DO  k = nzb+1, nzt
+                            flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,nxl-1), 0 ) )
+                            aerosol_mass_tire(icc)%conc_p(k,j,nxl-1) = aerosol_mass_tire(icc)%conc_p(k,j,nxl) * flag
                          ENDDO
                       ENDDO
                    ENDDO
@@ -10997,6 +12019,25 @@
                    ENDDO
                 ENDDO
              ENDIF
+             IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   DO  j = nysg, nyng
+                      DO  k = nzb+1, nzt
+                         flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,nxr+1), 0 ) )
+                         aerosol_number_tire(ib)%conc_p(k,j,nxr+1) = aerosol_number_tire(ib)%init(k) * flag
+                      ENDDO
+                   ENDDO
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      DO  j = nysg, nyng
+                         DO  k = nzb+1, nzt
+                            flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,nxr+1), 0 ) )
+                            aerosol_mass_tire(icc)%conc_p(k,j,nxr+1) = aerosol_mass_tire(icc)%init(k) * flag
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ENDIF
              IF ( .NOT. salsa_gases_from_chem )  THEN
                 DO  ig = 1, ngases_salsa
                    DO  j = nysg, nyng
@@ -11046,6 +12087,34 @@
                    ENDDO
                 ENDDO
              ENDIF
+             IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   DO  j = nysg, nyng
+                      DO  k = nzb+1, nzt
+                         flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,nxr+1), 0 ) )
+                         aerosol_number_tire(ib)%conc_p(k,j,nxr+1) = aerosol_number_tire(ib)%conc_p(k,j,nxr) * flag
+                      ENDDO
+                   ENDDO
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      DO  j = nysg, nyng
+                         DO  k = nzb+1, nzt
+                            flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,nxr+1), 0 ) )
+                            aerosol_mass_tire(icc)%conc_p(k,j,nxr+1) = aerosol_mass_tire(icc)%conc_p(k,j,nxr) * flag
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ENDIF
+
+          ENDIF
+
+       ELSE
+!
+!--       Conditions for timelevel t (if called from salsa_exchange_horiz_bounds).
+!--       Only horizontal boundary conditions are set here.
+          IF ( bc_dirichlet_aer_s )  THEN
+
              DO  ib = 1, nbins_aerosol
                 DO  i = nxlg, nxrg
                    DO  k = nzb+1, nzt
@@ -11063,6 +12132,44 @@
                    ENDDO
                 ENDDO
              ENDDO
+             IF ( ALLOCATED( aerosol_number_tra ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   DO  i = nxlg, nxrg
+                      DO  k = nzb+1, nzt
+                         flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nys-1,i), 0 ) )
+                         aerosol_number_tra(ib)%conc(k,nys-1,i) = aerosol_number_tra(ib)%init(k) * flag
+                      ENDDO
+                   ENDDO
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      DO  i = nxlg, nxrg
+                         DO  k = nzb+1, nzt
+                            flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nys-1,i), 0 ) )
+                            aerosol_mass_tra(icc)%conc(k,nys-1,i) = aerosol_mass_tra(icc)%init(k) * flag
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ENDIF
+             IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   DO  i = nxlg, nxrg
+                      DO  k = nzb+1, nzt
+                         flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nys-1,i), 0 ) )
+                         aerosol_number_tire(ib)%conc(k,nys-1,i) = aerosol_number_tire(ib)%init(k) * flag
+                      ENDDO
+                   ENDDO
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      DO  i = nxlg, nxrg
+                         DO  k = nzb+1, nzt
+                            flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nys-1,i), 0 ) )
+                            aerosol_mass_tire(icc)%conc(k,nys-1,i) = aerosol_mass_tire(icc)%init(k) * flag
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ENDIF
              IF ( .NOT. salsa_gases_from_chem )  THEN
                 DO  ig = 1, ngases_salsa
                    DO  i = nxlg, nxrg
@@ -11093,6 +12200,44 @@
                    ENDDO
                 ENDDO
              ENDDO
+             IF ( ALLOCATED( aerosol_number_tra ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   DO  i = nxlg, nxrg
+                      DO  k = nzb+1, nzt
+                         flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nys-1,i), 0 ) )
+                         aerosol_number_tra(ib)%conc(k,nys-1,i) = aerosol_number_tra(ib)%conc(k,nys,i) * flag
+                      ENDDO
+                   ENDDO
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      DO  i = nxlg, nxrg
+                         DO  k = nzb+1, nzt
+                            flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nys-1,i), 0 ) )
+                            aerosol_mass_tra(icc)%conc(k,nys-1,i) = aerosol_mass_tra(icc)%conc(k,nys,i) * flag
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ENDIF
+             IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   DO  i = nxlg, nxrg
+                      DO  k = nzb+1, nzt
+                         flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nys-1,i), 0 ) )
+                         aerosol_number_tire(ib)%conc(k,nys-1,i) = aerosol_number_tire(ib)%conc(k,nys,i) * flag
+                      ENDDO
+                   ENDDO
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      DO  i = nxlg, nxrg
+                         DO  k = nzb+1, nzt
+                            flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nys-1,i), 0 ) )
+                            aerosol_mass_tire(icc)%conc(k,nys-1,i) = aerosol_mass_tire(icc)%conc(k,nys,i) * flag
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ENDIF
              IF ( .NOT. salsa_gases_from_chem )  THEN
                 DO  ig = 1, ngases_salsa
                    DO  i = nxlg, nxrg
@@ -11125,6 +12270,44 @@
                    ENDDO
                 ENDDO
              ENDDO
+             IF ( ALLOCATED( aerosol_number_tra ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   DO  i = nxlg, nxrg
+                      DO  k = nzb+1, nzt
+                         flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nyn+1,i), 0 ) )
+                         aerosol_number_tra(ib)%conc(k,nyn+1,i) = aerosol_number_tra(ib)%init(k) * flag
+                      ENDDO
+                   ENDDO
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      DO  i = nxlg, nxrg
+                         DO  k = nzb+1, nzt
+                            flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nyn+1,i), 0 ) )
+                            aerosol_mass_tra(icc)%conc(k,nyn+1,i) = aerosol_mass_tra(icc)%init(k) * flag
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ENDIF
+             IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   DO  i = nxlg, nxrg
+                      DO  k = nzb+1, nzt
+                         flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nyn+1,i), 0 ) )
+                         aerosol_number_tire(ib)%conc(k,nyn+1,i) = aerosol_number_tire(ib)%init(k) * flag
+                      ENDDO
+                   ENDDO
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      DO  i = nxlg, nxrg
+                         DO  k = nzb+1, nzt
+                            flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nyn+1,i), 0 ) )
+                            aerosol_mass_tire(icc)%conc(k,nyn+1,i) = aerosol_mass_tire(icc)%init(k) * flag
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ENDIF
              IF ( .NOT. salsa_gases_from_chem )  THEN
                 DO  ig = 1, ngases_salsa
                    DO  i = nxlg, nxrg
@@ -11155,6 +12338,44 @@
                    ENDDO
                 ENDDO
              ENDDO
+             IF ( ALLOCATED( aerosol_number_tra ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   DO  i = nxlg, nxrg
+                      DO  k = nzb+1, nzt
+                         flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nyn+1,i), 0 ) )
+                         aerosol_number_tra(ib)%conc(k,nyn+1,i) = aerosol_number_tra(ib)%conc(k,nyn,i) * flag
+                      ENDDO
+                   ENDDO
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      DO  i = nxlg, nxrg
+                         DO  k = nzb+1, nzt
+                            flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nyn+1,i), 0 ) )
+                            aerosol_mass_tra(icc)%conc(k,nyn+1,i) = aerosol_mass_tra(icc)%conc(k,nyn,i) * flag
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ENDIF
+             IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   DO  i = nxlg, nxrg
+                      DO  k = nzb+1, nzt
+                         flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nyn+1,i), 0 ) )
+                         aerosol_number_tire(ib)%conc(k,nyn+1,i) = aerosol_number_tire(ib)%conc(k,nyn,i) * flag
+                      ENDDO
+                   ENDDO
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      DO  i = nxlg, nxrg
+                         DO  k = nzb+1, nzt
+                            flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,nyn+1,i), 0 ) )
+                            aerosol_mass_tire(icc)%conc(k,nyn+1,i) = aerosol_mass_tire(icc)%conc(k,nyn,i) * flag
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ENDIF
              IF ( .NOT. salsa_gases_from_chem )  THEN
                 DO  ig = 1, ngases_salsa
                    DO  i = nxlg, nxrg
@@ -11187,6 +12408,44 @@
                    ENDDO
                 ENDDO
              ENDDO
+             IF ( ALLOCATED( aerosol_number_tra ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   DO  j = nysg, nyng
+                      DO  k = nzb+1, nzt
+                         flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,nxl-1), 0 ) )
+                         aerosol_number_tra(ib)%conc(k,j,nxl-1) = aerosol_number_tra(ib)%init(k) * flag
+                      ENDDO
+                   ENDDO
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      DO  j = nysg, nyng
+                         DO  k = nzb+1, nzt
+                            flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,nxl-1), 0 ) )
+                            aerosol_mass_tra(icc)%conc(k,j,nxl-1) = aerosol_mass_tra(icc)%init(k) * flag
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ENDIF
+             IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   DO  j = nysg, nyng
+                      DO  k = nzb+1, nzt
+                         flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,nxl-1), 0 ) )
+                         aerosol_number_tire(ib)%conc(k,j,nxl-1) = aerosol_number_tire(ib)%init(k) * flag
+                      ENDDO
+                   ENDDO
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      DO  j = nysg, nyng
+                         DO  k = nzb+1, nzt
+                            flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,nxl-1), 0 ) )
+                            aerosol_mass_tire(icc)%conc(k,j,nxl-1) = aerosol_mass_tire(icc)%init(k) * flag
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ENDIF
              IF ( .NOT. salsa_gases_from_chem )  THEN
                 DO  ig = 1, ngases_salsa
                    DO  j = nysg, nyng
@@ -11217,6 +12476,44 @@
                    ENDDO
                 ENDDO
              ENDDO
+             IF ( ALLOCATED( aerosol_number_tra ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   DO  j = nysg, nyng
+                      DO  k = nzb+1, nzt
+                         flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,nxl-1), 0 ) )
+                         aerosol_number_tra(ib)%conc(k,j,nxl-1) = aerosol_number_tra(ib)%conc(k,j,nxl) * flag
+                      ENDDO
+                   ENDDO
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      DO  j = nysg, nyng
+                         DO  k = nzb+1, nzt
+                            flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,nxl-1), 0 ) )
+                            aerosol_mass_tra(icc)%conc(k,j,nxl-1) = aerosol_mass_tra(icc)%conc(k,j,nxl) * flag
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ENDIF
+             IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   DO  j = nysg, nyng
+                      DO  k = nzb+1, nzt
+                         flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,nxl-1), 0 ) )
+                         aerosol_number_tire(ib)%conc(k,j,nxl-1) = aerosol_number_tire(ib)%conc(k,j,nxl) * flag
+                      ENDDO
+                   ENDDO
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      DO  j = nysg, nyng
+                         DO  k = nzb+1, nzt
+                            flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,nxl-1), 0 ) )
+                            aerosol_mass_tire(icc)%conc(k,j,nxl-1) = aerosol_mass_tire(icc)%conc(k,j,nxl) * flag
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ENDIF
              IF ( .NOT. salsa_gases_from_chem )  THEN
                 DO  ig = 1, ngases_salsa
                    DO  j = nysg, nyng
@@ -11249,6 +12546,44 @@
                    ENDDO
                 ENDDO
              ENDDO
+             IF ( ALLOCATED( aerosol_number_tra ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   DO  j = nysg, nyng
+                      DO  k = nzb+1, nzt
+                         flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,nxr+1), 0 ) )
+                         aerosol_number_tra(ib)%conc(k,j,nxr+1) = aerosol_number_tra(ib)%init(k) * flag
+                      ENDDO
+                   ENDDO
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      DO  j = nysg, nyng
+                         DO  k = nzb+1, nzt
+                            flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,nxr+1), 0 ) )
+                            aerosol_mass_tra(icc)%conc(k,j,nxr+1) = aerosol_mass_tra(icc)%init(k) * flag
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ENDIF
+             IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   DO  j = nysg, nyng
+                      DO  k = nzb+1, nzt
+                         flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,nxr+1), 0 ) )
+                         aerosol_number_tire(ib)%conc(k,j,nxr+1) = aerosol_number_tire(ib)%init(k) * flag
+                      ENDDO
+                   ENDDO
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      DO  j = nysg, nyng
+                         DO  k = nzb+1, nzt
+                            flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,nxr+1), 0 ) )
+                            aerosol_mass_tire(icc)%conc(k,j,nxr+1) = aerosol_mass_tire(icc)%init(k) * flag
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ENDIF
              IF ( .NOT. salsa_gases_from_chem )  THEN
                 DO  ig = 1, ngases_salsa
                    DO  j = nysg, nyng
@@ -11279,6 +12614,44 @@
                    ENDDO
                 ENDDO
              ENDDO
+             IF ( ALLOCATED( aerosol_number_tra ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   DO  j = nysg, nyng
+                      DO  k = nzb+1, nzt
+                         flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,nxr+1), 0 ) )
+                         aerosol_number_tra(ib)%conc(k,j,nxr+1) = aerosol_number_tra(ib)%conc(k,j,nxr) * flag
+                      ENDDO
+                   ENDDO
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      DO  j = nysg, nyng
+                         DO  k = nzb+1, nzt
+                            flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,nxr+1), 0 ) )
+                            aerosol_mass_tra(icc)%conc(k,j,nxr+1) = aerosol_mass_tra(icc)%conc(k,j,nxr) * flag
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ENDIF
+             IF ( ALLOCATED( aerosol_number_tire ) )  THEN
+                DO  ib = 1, nbins_aerosol
+                   DO  j = nysg, nyng
+                      DO  k = nzb+1, nzt
+                         flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,nxr+1), 0 ) )
+                         aerosol_number_tire(ib)%conc(k,j,nxr+1) = aerosol_number_tire(ib)%conc(k,j,nxr) * flag
+                      ENDDO
+                   ENDDO
+                   DO  ic = 1, ncomponents_mass
+                      icc = ( ic - 1 ) * nbins_aerosol + ib
+                      DO  j = nysg, nyng
+                         DO  k = nzb+1, nzt
+                            flag = MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,nxr+1), 0 ) )
+                            aerosol_mass_tire(icc)%conc(k,j,nxr+1) = aerosol_mass_tire(icc)%conc(k,j,nxr) * flag
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ENDIF
              IF ( .NOT. salsa_gases_from_chem )  THEN
                 DO  ig = 1, ngases_salsa
                    DO  j = nysg, nyng
@@ -11431,6 +12804,7 @@
     INTEGER(iwp), DIMENSION(maxspec) ::  cc_i2m   !<
 
     LOGICAL  ::  is_traffic_cat   !< flag for traffic emission category
+    LOGICAL  ::  is_tire_cat  !< flag for road-dust/tire-wear emission category
     LOGICAL  ::  netcdf_extend = .FALSE.  !< NetCDF input file exists
 
     LOGICAL, INTENT(in) ::  init  !< if .TRUE. --> initialisation call
@@ -11519,12 +12893,16 @@
                                          SUM( aerosol_flux_mass_fracs_a(1:ncc ) )
              IF ( salsa_emission_mode ==  'uniform' )  THEN
 !
-!--             Set uniform fluxes of default horizontal surfaces
-                CALL set_flux( surf_def, cc_i2m, aerosol_flux_mass_fracs_a, source_array )
+!--             Set uniform fluxes of default horizontal surfaces.
+!--             A uniform flux carries no emission-category information, hence it is
+!--             NOT attributed to any of the source-tagged cohorts.
+                CALL set_flux( surf_def, cc_i2m, aerosol_flux_mass_fracs_a, source_array,           &
+                               traffic_emission = .FALSE., tire_emission = .FALSE. )
              ELSE
 !
 !--             Set fluxes normalised based on the street type on land surfaces
-                CALL set_flux( surf_lsm, cc_i2m, aerosol_flux_mass_fracs_a, source_array )
+                CALL set_flux( surf_lsm, cc_i2m, aerosol_flux_mass_fracs_a, source_array,           &
+                               traffic_emission = .FALSE., tire_emission = .FALSE. )
              ENDIF
 
              DEALLOCATE( nsect_emission, source_array )
@@ -11540,13 +12918,40 @@
           surf_usm%answs = 0.0_wp
           surf_usm%amsws = 0.0_wp
 !
+!--       Reset the tag-specific surface flux arrays as well (they are handed to
+!--       diffusion_s instead of the surf_*%answs/%amsws arrays).
+          IF ( is_traffic )  THEN
+             zero_answs_def = 0.0_wp
+             zero_answs_lsm = 0.0_wp
+             zero_answs_usm = 0.0_wp
+             zero_answs_top = 0.0_wp
+             zero_amsws_def = 0.0_wp
+             zero_amsws_lsm = 0.0_wp
+             zero_amsws_usm = 0.0_wp
+             zero_amsws_top = 0.0_wp
+          ENDIF
+          IF ( is_tire )  THEN
+             zero_answs_tire_def = 0.0_wp
+             zero_answs_tire_lsm = 0.0_wp
+             zero_answs_tire_usm = 0.0_wp
+             zero_answs_tire_top = 0.0_wp
+             zero_amsws_tire_def = 0.0_wp
+             zero_amsws_tire_lsm = 0.0_wp
+             zero_amsws_tire_usm = 0.0_wp
+             zero_amsws_tire_top = 0.0_wp
+          ENDIF
+!
 !--       Reset source arrays:
           DO  ib = 1, nbins_aerosol
              aerosol_number(ib)%source = 0.0_wp
+             IF ( is_traffic )   aerosol_number_tra(ib)%source      = 0.0_wp
+             IF ( is_tire )  aerosol_number_tire(ib)%source = 0.0_wp
           ENDDO
 
           DO  ic = 1, ncomponents_mass * nbins_aerosol
              aerosol_mass(ic)%source = 0.0_wp
+             IF ( is_traffic )   aerosol_mass_tra(ic)%source      = 0.0_wp
+             IF ( is_tire )  aerosol_mass_tire(ic)%source = 0.0_wp
           ENDDO
 
 #if defined( __netcdf )
@@ -11975,18 +13380,30 @@
 !--             Set surface fluxes of aerosol number and mass on horizontal surfaces. Set fluxes
 !--             only for either default, land or urban surface.
                 is_traffic_cat = ( is_traffic .AND.                                                 &
-                                   INDEX( aero_emission_att%cat_name(in), 'traffic' ) > 0 )
+                                   string_has( aero_emission_att%cat_name(in), 'traffic' ) )
+                is_tire_cat = ( is_tire .AND.                                                &
+                                    ( INDEX( aero_emission_att%cat_name(in), 'road dust' ) > 0 .OR. &
+                                      INDEX( aero_emission_att%cat_name(in), 'road_dust' ) > 0 .OR. &
+                                      string_has( aero_emission_att%cat_name(in), 'roaddust' )    .OR. &
+                                      string_has( aero_emission_att%cat_name(in), 'tire' )         .OR. &
+                                      string_has( aero_emission_att%cat_name(in), 'tyre' )         .OR. &
+                                      string_has( aero_emission_att%cat_name(in), 'resuspen' )     .OR. &
+                                      is_first_nontraffic( aero_emission_att%cat_name,               &
+                                                           aero_emission_att%ncat, in ) ) )
                 IF ( .NOT. land_surface  .AND.  .NOT. urban_surface )  THEN
                    CALL set_flux( surf_def, aero_emission_att%cc_in2mod,                           &
                                   aero_emission%mass_fracs(in,:), source_array,                    &
-                                  traffic_emission=is_traffic_cat )
+                                  traffic_emission=is_traffic_cat,                                 &
+                                  tire_emission=is_tire_cat )
                 ELSE
                    CALL set_flux( surf_usm, aero_emission_att%cc_in2mod,                           &
                                   aero_emission%mass_fracs(in,:), source_array,                    &
-                                  traffic_emission=is_traffic_cat )
+                                  traffic_emission=is_traffic_cat,                                 &
+                                  tire_emission=is_tire_cat )
                    CALL set_flux( surf_lsm, aero_emission_att%cc_in2mod,                           &
                                   aero_emission%mass_fracs(in,:), source_array,                    &
-                                  traffic_emission=is_traffic_cat )
+                                  traffic_emission=is_traffic_cat,                                 &
+                                  tire_emission=is_tire_cat )
                 ENDIF
              ENDDO
 !
@@ -12038,23 +13455,51 @@
 !--             Check if this category is traffic
                 IF ( ALLOCATED( aero_emission_att%cat_name ) )  THEN
                    is_traffic_cat = ( is_traffic .AND.                                             &
-                                      INDEX( aero_emission_att%cat_name(in), 'traffic' ) > 0 )
+                                      string_has( aero_emission_att%cat_name(in), 'traffic' ) )
+                   is_tire_cat = ( is_tire .AND.                                            &
+                                       ( INDEX( aero_emission_att%cat_name(in), 'road dust' ) > 0 .OR. &
+                                         INDEX( aero_emission_att%cat_name(in), 'road_dust' ) > 0 .OR. &
+                                         string_has( aero_emission_att%cat_name(in), 'roaddust' )   .OR. &
+                                         string_has( aero_emission_att%cat_name(in), 'tire' )       .OR. &
+                                         string_has( aero_emission_att%cat_name(in), 'tyre' )       .OR. &
+                                         string_has( aero_emission_att%cat_name(in), 'resuspen' )   .OR. &
+                                         is_first_nontraffic( aero_emission_att%cat_name,            &
+                                                              aero_emission_att%ncat, in ) ) )
+!
+!--                Diagnostic: report how this emission category is attributed.
+!--                This makes a failing category-name match visible in the run log.
+                   IF ( string_has( aero_emission_att%cat_name(in), 'traffic' ) )  THEN
+                      WRITE( message_string, '(A,I2,4A)' ) 'SALSA emission category ', in, ' = "',     &
+                             TRIM( aero_emission_att%cat_name(in) ), '"  ->  traffic tag (_tra)'
+                   ELSEIF ( is_first_nontraffic( aero_emission_att%cat_name,                            &
+                                                 aero_emission_att%ncat, in ) )  THEN
+                      WRITE( message_string, '(A,I2,4A)' ) 'SALSA emission category ', in, ' = "',     &
+                             TRIM( aero_emission_att%cat_name(in) ), '"  ->  non-tailpipe tag (_tire)'
+                   ELSE
+                      WRITE( message_string, '(A,I2,4A)' ) 'SALSA emission category ', in, ' = "',     &
+                             TRIM( aero_emission_att%cat_name(in) ), '"  ->  total aerosol only'
+                   ENDIF
+                   CALL message( 'salsa_emission_setup', 'SAL0069', 0, 0, 0, 6, 0 )
                 ELSE
                    is_traffic_cat = .FALSE.
+                   is_tire_cat = .FALSE.
                 ENDIF
 !
 !--             Set fluxes only for either default, land and urban surface.
                 IF ( .NOT. land_surface  .AND.  .NOT. urban_surface )  THEN
                    CALL set_flux( surf_def, aero_emission_att%cc_in2mod,                           &
                                   aero_emission%mass_fracs(in,:), source_array,                    &
-                                  traffic_emission=is_traffic_cat )
+                                  traffic_emission=is_traffic_cat,                                 &
+                                  tire_emission=is_tire_cat )
                 ELSE
                    CALL set_flux( surf_usm, aero_emission_att%cc_in2mod,                           &
                                   aero_emission%mass_fracs(in,:), source_array,                    &
-                                  traffic_emission=is_traffic_cat )
+                                  traffic_emission=is_traffic_cat,                                 &
+                                  tire_emission=is_tire_cat )
                    CALL set_flux( surf_lsm, aero_emission_att%cc_in2mod,                           &
                                   aero_emission%mass_fracs(in,:), source_array,                    &
-                                  traffic_emission=is_traffic_cat )
+                                  traffic_emission=is_traffic_cat,                                 &
+                                  tire_emission=is_tire_cat )
                 ENDIF
              ENDDO
 !
@@ -12085,7 +13530,8 @@
 ! ------------
 !> Sets the aerosol flux to aerosol arrays in 2a and 2b.
 !--------------------------------------------------------------------------------------------------!
-    SUBROUTINE set_flux( surface, cc_i_mod, mass_fracs, source_array, traffic_emission )
+    SUBROUTINE set_flux( surface, cc_i_mod, mass_fracs, source_array, traffic_emission,              &
+                         tire_emission )
 
        USE arrays_3d,                                                                              &
            ONLY:  rho_air_zw
@@ -12101,9 +13547,11 @@
 
        INTEGER(iwp), DIMENSION(:) ::  cc_i_mod   !< index of chemical component in the input data
 
-       LOGICAL, INTENT(in), OPTIONAL ::  traffic_emission  !< if true, route to _tra arrays (pop=2)
+       LOGICAL, INTENT(in), OPTIONAL ::  traffic_emission  !< route to the exhaust-tagged cohort
+       LOGICAL, INTENT(in), OPTIONAL ::  tire_emission !< route to the tire-wear-tagged cohort
 
        REAL(wp) ::  so4_oc  !< mass fraction between SO4 and OC in 1a
+       REAL(wp) ::  flux_inc  !< flux increment of the current emission category only
 
        REAL(wp), DIMENSION(:), INTENT(in) ::  mass_fracs  !< mass fractions of chemical components
 
@@ -12112,10 +13560,13 @@
        TYPE(surf_type), INTENT(inout) :: surface  !< respective surface type
 
        LOGICAL ::  istraffic  !< local flag for traffic emission
+       LOGICAL ::  istire !< local flag for tire-wear emission
 
 
        istraffic = is_traffic
        IF ( PRESENT( traffic_emission ) )  istraffic = traffic_emission
+       istire = .FALSE.
+       IF ( PRESENT( tire_emission ) )  istire = tire_emission
        so4_oc = 0.0_wp
 
        DO  m = 1, surface%ns
@@ -12142,48 +13593,48 @@
                       ic = ( index_so4 - 1 ) * nbins_aerosol + ib
                       so4_oc = mass_fracs(cc_i_mod(1)) / ( mass_fracs(cc_i_mod(1)) +               &
                                                            mass_fracs(cc_i_mod(2)) )
-                      surface%amsws(m,ic) = surface%amsws(m,ic) + so4_oc * source_array(j,i,ib)    &
-                                            * api6 * aero(ib)%dmid**3 * arhoh2so4 * rho_air_zw(k-1)
-                      IF ( istraffic )  THEN
-                         aerosol_mass_tra(ic)%source(j,i) = aerosol_mass_tra(ic)%source(j,i) + surface%amsws(m,ic)
-                         aerosol_mass(ic)%source(j,i)     = aerosol_mass(ic)%source(j,i)     + surface%amsws(m,ic)
-                      ELSE
-                         aerosol_mass(ic)%source(j,i) = aerosol_mass(ic)%source(j,i) + surface%amsws(m,ic)
-                      ENDIF
+                      flux_inc = so4_oc * source_array(j,i,ib) * api6 * aero(ib)%dmid**3 *         &
+                                 arhoh2so4 * rho_air_zw(k-1)
+                      surface%amsws(m,ic) = surface%amsws(m,ic) + flux_inc
+                      IF ( istraffic )  aerosol_mass_tra(ic)%source(j,i) =                         &
+                           aerosol_mass_tra(ic)%source(j,i) + flux_inc
+                      IF ( istire )  aerosol_mass_tire(ic)%source(j,i) =                   &
+                           aerosol_mass_tire(ic)%source(j,i) + flux_inc
+                      aerosol_mass(ic)%source(j,i) = aerosol_mass(ic)%source(j,i) + flux_inc
 
                       ic = ( index_oc - 1 ) * nbins_aerosol + ib
-                      surface%amsws(m,ic) = surface%amsws(m,ic) + ( 1-so4_oc ) * source_array(j,i,ib) &
-                                            * api6 * aero(ib)%dmid**3 * arhooc * rho_air_zw(k-1)
-                      IF ( istraffic )  THEN
-                         aerosol_mass_tra(ic)%source(j,i) = aerosol_mass_tra(ic)%source(j,i) + surface%amsws(m,ic)
-                         aerosol_mass(ic)%source(j,i)     = aerosol_mass(ic)%source(j,i)     + surface%amsws(m,ic)
-                      ELSE
-                         aerosol_mass(ic)%source(j,i) = aerosol_mass(ic)%source(j,i) + surface%amsws(m,ic)
-                      ENDIF
+                      flux_inc = ( 1.0_wp - so4_oc ) * source_array(j,i,ib) * api6 *               &
+                                 aero(ib)%dmid**3 * arhooc * rho_air_zw(k-1)
+                      surface%amsws(m,ic) = surface%amsws(m,ic) + flux_inc
+                      IF ( istraffic )  aerosol_mass_tra(ic)%source(j,i) =                         &
+                           aerosol_mass_tra(ic)%source(j,i) + flux_inc
+                      IF ( istire )  aerosol_mass_tire(ic)%source(j,i) =                   &
+                           aerosol_mass_tire(ic)%source(j,i) + flux_inc
+                      aerosol_mass(ic)%source(j,i) = aerosol_mass(ic)%source(j,i) + flux_inc
 !
 !--                Only sulphates
                    ELSEIF ( index_so4 > 0  .AND.  index_oc < 0 )  THEN
                       ic = ( index_so4 - 1 ) * nbins_aerosol + ib
-                      surface%amsws(m,ic) = surface%amsws(m,ic) + source_array(j,i,ib) * api6 *    &
-                                            aero(ib)%dmid**3 * arhoh2so4 * rho_air_zw(k-1)
-                      IF ( istraffic )  THEN
-                         aerosol_mass_tra(ic)%source(j,i) = aerosol_mass_tra(ic)%source(j,i) + surface%amsws(m,ic)
-                         aerosol_mass(ic)%source(j,i)     = aerosol_mass(ic)%source(j,i)     + surface%amsws(m,ic)
-                      ELSE
-                         aerosol_mass(ic)%source(j,i) = aerosol_mass(ic)%source(j,i) + surface%amsws(m,ic)
-                      ENDIF
+                      flux_inc = source_array(j,i,ib) * api6 * aero(ib)%dmid**3 * arhoh2so4 *     &
+                                 rho_air_zw(k-1)
+                      surface%amsws(m,ic) = surface%amsws(m,ic) + flux_inc
+                      IF ( istraffic )  aerosol_mass_tra(ic)%source(j,i) =                         &
+                           aerosol_mass_tra(ic)%source(j,i) + flux_inc
+                      IF ( istire )  aerosol_mass_tire(ic)%source(j,i) =                   &
+                           aerosol_mass_tire(ic)%source(j,i) + flux_inc
+                      aerosol_mass(ic)%source(j,i) = aerosol_mass(ic)%source(j,i) + flux_inc
 !
 !--                Only organic carbon
                    ELSEIF ( index_so4 < 0  .AND.  index_oc > 0 )  THEN
                       ic = ( index_oc - 1 ) * nbins_aerosol + ib
-                      surface%amsws(m,ic) = surface%amsws(m,ic) + source_array(j,i,ib) * api6 *    &
-                                            aero(ib)%dmid**3 * arhooc * rho_air_zw(k-1)
-                      IF ( istraffic )  THEN
-                         aerosol_mass_tra(ic)%source(j,i) = aerosol_mass_tra(ic)%source(j,i) + surface%amsws(m,ic)
-                         aerosol_mass(ic)%source(j,i)     = aerosol_mass(ic)%source(j,i)     + surface%amsws(m,ic)
-                      ELSE
-                         aerosol_mass(ic)%source(j,i) = aerosol_mass(ic)%source(j,i) + surface%amsws(m,ic)
-                      ENDIF
+                      flux_inc = source_array(j,i,ib) * api6 * aero(ib)%dmid**3 * arhooc *         &
+                                 rho_air_zw(k-1)
+                      surface%amsws(m,ic) = surface%amsws(m,ic) + flux_inc
+                      IF ( istraffic )  aerosol_mass_tra(ic)%source(j,i) =                         &
+                           aerosol_mass_tra(ic)%source(j,i) + flux_inc
+                      IF ( istire )  aerosol_mass_tire(ic)%source(j,i) =                   &
+                           aerosol_mass_tire(ic)%source(j,i) + flux_inc
+                      aerosol_mass(ic)%source(j,i) = aerosol_mass(ic)%source(j,i) + flux_inc
                    ENDIF
 
                 ELSE
@@ -12192,96 +13643,108 @@
                    IF ( cc_i_mod(1) > 0 )  THEN
                       ic = cc_i_mod(1)
                       CALL set_mass_flux( surface, m, ib, index_so4, mass_fracs(ic), arhoh2so4,    &
-                                          source_array(j,i,ib), traffic=istraffic )
+                                          source_array(j,i,ib), traffic=istraffic,                   &
+                                          tire=istire )
                    ENDIF
 !
 !--                Organic carbon
                    IF ( cc_i_mod(2) > 0 )  THEN
                       ic = cc_i_mod(2)
                       CALL set_mass_flux( surface, m, ib, index_oc, mass_fracs(ic),arhooc,         &
-                                          source_array(j,i,ib), traffic=istraffic )
+                                          source_array(j,i,ib), traffic=istraffic,                   &
+                                          tire=istire )
                    ENDIF
 !
 !--                Black carbon
                    IF ( cc_i_mod(3) > 0 )  THEN
                       ic = cc_i_mod(3)
                       CALL set_mass_flux( surface, m, ib, index_bc, mass_fracs(ic), arhobc,        &
-                                          source_array(j,i,ib), traffic=istraffic )
+                                          source_array(j,i,ib), traffic=istraffic,                   &
+                                          tire=istire )
                    ENDIF
 !
 !--                Dust
                    IF ( cc_i_mod(4) > 0 )  THEN
                       ic = cc_i_mod(4)
                       CALL set_mass_flux( surface, m, ib, index_du, mass_fracs(ic), arhodu,        &
-                                          source_array(j,i,ib), traffic=istraffic )
+                                          source_array(j,i,ib), traffic=istraffic,                   &
+                                          tire=istire )
                    ENDIF
 !
 !--                Sea salt
                    IF ( cc_i_mod(5) > 0 )  THEN
                       ic = cc_i_mod(5)
                       CALL set_mass_flux( surface, m, ib, index_ss, mass_fracs(ic), arhoss,        &
-                                          source_array(j,i,ib), traffic=istraffic )
+                                          source_array(j,i,ib), traffic=istraffic,                   &
+                                          tire=istire )
                    ENDIF
 !
 !--                Nitric acid
                    IF ( cc_i_mod(6) > 0 )  THEN
                        ic = cc_i_mod(6)
                       CALL set_mass_flux( surface, m, ib, index_no, mass_fracs(ic), arhohno3,      &
-                                          source_array(j,i,ib), traffic=istraffic )
+                                          source_array(j,i,ib), traffic=istraffic,                   &
+                                          tire=istire )
                    ENDIF
 !
 !--                Ammonia
                    IF ( cc_i_mod(7) > 0 )  THEN
                        ic = cc_i_mod(7)
                       CALL set_mass_flux( surface, m, ib, index_nh, mass_fracs(ic), arhonh3,       &
-                                          source_array(j,i,ib), traffic=istraffic )
+                                          source_array(j,i,ib), traffic=istraffic,                   &
+                                          tire=istire )
                    ENDIF
 ! MODIFICATION: Added mass flux settings for new trace metal species
 !--                Lead
                    IF ( cc_i_mod(8) > 0 )  THEN
                       ic = cc_i_mod(8)
                       CALL set_mass_flux( surface, m, ib, index_pb, mass_fracs(ic), arhopb,        &
-                                          source_array(j,i,ib), traffic=istraffic )
+                                          source_array(j,i,ib), traffic=istraffic,                   &
+                                          tire=istire )
                    ENDIF
 !
 !--                Mercury
                    IF ( cc_i_mod(9) > 0 )  THEN
                       ic = cc_i_mod(9)
                       CALL set_mass_flux( surface, m, ib, index_hg, mass_fracs(ic), arhohg,        &
-                                          source_array(j,i,ib), traffic=istraffic )
+                                          source_array(j,i,ib), traffic=istraffic,                   &
+                                          tire=istire )
                    ENDIF
 !
 !--                Nickel
                    IF ( cc_i_mod(10) > 0 )  THEN
                       ic = cc_i_mod(10)
                       CALL set_mass_flux( surface, m, ib, index_ni, mass_fracs(ic), arhoni,        &
-                                          source_array(j,i,ib), traffic=istraffic )
+                                          source_array(j,i,ib), traffic=istraffic,                   &
+                                          tire=istire )
                    ENDIF
 !
 !--                Cadmium
                    IF ( cc_i_mod(11) > 0 )  THEN
                       ic = cc_i_mod(11)
                       CALL set_mass_flux( surface, m, ib, index_cd, mass_fracs(ic), arhocd,        &
-                                          source_array(j,i,ib), traffic=istraffic )
+                                          source_array(j,i,ib), traffic=istraffic,                   &
+                                          tire=istire )
                    ENDIF
 !
 !--                Arsenic
                    IF ( cc_i_mod(12) > 0 )  THEN
                       ic = cc_i_mod(12)
                       CALL set_mass_flux( surface, m, ib, index_as, mass_fracs(ic), arhoas,        &
-                                          source_array(j,i,ib), traffic=istraffic )
+                                          source_array(j,i,ib), traffic=istraffic,                   &
+                                          tire=istire )
                    ENDIF
 
                 ENDIF
 !
 !--             Save number fluxes in the end
-                surface%answs(m,ib) = surface%answs(m,ib) + source_array(j,i,ib) * rho_air_zw(k-1)
-                IF ( istraffic )  THEN
-                   aerosol_number_tra(ib)%source(j,i) = aerosol_number_tra(ib)%source(j,i) + surface%answs(m,ib)
-                   aerosol_number(ib)%source(j,i)     = aerosol_number(ib)%source(j,i)     + surface%answs(m,ib)
-                ELSE
-                   aerosol_number(ib)%source(j,i) = aerosol_number(ib)%source(j,i) + surface%answs(m,ib)
-                ENDIF
+                flux_inc = source_array(j,i,ib) * rho_air_zw(k-1)
+                surface%answs(m,ib) = surface%answs(m,ib) + flux_inc
+                IF ( istraffic )  aerosol_number_tra(ib)%source(j,i) =                              &
+                     aerosol_number_tra(ib)%source(j,i) + flux_inc
+                IF ( istire )  aerosol_number_tire(ib)%source(j,i) =                        &
+                     aerosol_number_tire(ib)%source(j,i) + flux_inc
+                aerosol_number(ib)%source(j,i) = aerosol_number(ib)%source(j,i) + flux_inc
 
              ENDDO  ! ib
           ENDIF   ! upward facing
@@ -12295,7 +13758,8 @@
 ! ------------
 !> Sets the mass emissions to aerosol arrays in 2a and 2b.
 !--------------------------------------------------------------------------------------------------!
-    SUBROUTINE set_mass_flux( surface, surf_num, ib, ispec, mass_frac, prho, nsource, traffic )
+    SUBROUTINE set_mass_flux( surface, surf_num, ib, ispec, mass_frac, prho, nsource, traffic,       &
+                              tire )
 
        USE arrays_3d,                                                                              &
            ONLY:  rho_air_zw
@@ -12311,18 +13775,24 @@
        INTEGER(iwp), INTENT(in) :: ispec     !< Aerosol species index
        INTEGER(iwp), INTENT(in) :: surf_num  !< index surface elements
 
-       LOGICAL, OPTIONAL, INTENT(in) ::  traffic  !< if .TRUE., route to _tra arrays
+       LOGICAL, OPTIONAL, INTENT(in) ::  traffic  !< route to the exhaust-tagged cohort
+       LOGICAL, OPTIONAL, INTENT(in) ::  tire !< route to the tire-wear-tagged cohort
        LOGICAL ::  ltraffic
+       LOGICAL ::  ltire
 
        REAL(wp), INTENT(in) ::  mass_frac    !< mass fraction of a chemical compound in all bins
        REAL(wp), INTENT(in) ::  nsource      !< number source (#/m2/s)
        REAL(wp), INTENT(in) ::  prho         !< Aerosol density
+
+       REAL(wp) ::  flux_inc  !< flux increment of the current emission category only
 
        TYPE(surf_type), INTENT(inout), TARGET ::  surface  !< respective surface type
 
 
        ltraffic = .FALSE.
        IF ( PRESENT( traffic ) )  ltraffic = traffic
+       ltire = .FALSE.
+       IF ( PRESENT( tire ) )  ltire = tire
 !
 !--    Get indices of respective grid point
        i = surface%i(surf_num)
@@ -12331,14 +13801,13 @@
 !
 !--    Subrange 2a:
        ic = ( ispec - 1 ) * nbins_aerosol + ib
-       surface%amsws(surf_num,ic) = surface%amsws(surf_num,ic) + mass_frac * nsource *             &
-                                    aero(ib)%core * prho * rho_air_zw(k-1)
-       IF ( ltraffic )  THEN
-          aerosol_mass_tra(ic)%source(j,i) = aerosol_mass_tra(ic)%source(j,i) + surface%amsws(surf_num,ic)
-          aerosol_mass(ic)%source(j,i)     = aerosol_mass(ic)%source(j,i)     + surface%amsws(surf_num,ic)
-       ELSE
-          aerosol_mass(ic)%source(j,i) = aerosol_mass(ic)%source(j,i) + surface%amsws(surf_num,ic)
-       ENDIF
+       flux_inc = mass_frac * nsource * aero(ib)%core * prho * rho_air_zw(k-1)
+       surface%amsws(surf_num,ic) = surface%amsws(surf_num,ic) + flux_inc
+       IF ( ltraffic )  aerosol_mass_tra(ic)%source(j,i) =                                        &
+            aerosol_mass_tra(ic)%source(j,i) + flux_inc
+       IF ( ltire )  aerosol_mass_tire(ic)%source(j,i) =                                  &
+            aerosol_mass_tire(ic)%source(j,i) + flux_inc
+       aerosol_mass(ic)%source(j,i) = aerosol_mass(ic)%source(j,i) + flux_inc
 
     END SUBROUTINE set_mass_flux
 
@@ -12787,11 +14256,21 @@
        unit = 'illegal'
        RETURN
     ENDIF
+    IF ( INDEX( var, '_tra' ) > 0  .AND.  .NOT. is_traffic )  THEN
+       unit = 'illegal'
+       RETURN
+    ENDIF
+    IF ( INDEX( var, '_tire' ) > 0  .AND.  .NOT. is_tire )  THEN
+       unit = 'illegal'
+       RETURN
+    ENDIF
 !
 !-- Treat bin-specific outputs separately
     IF ( var(7:11) ==  'N_bin' )  THEN
        IF ( var(LEN_TRIM(var)-3:) == '_tra' )  THEN
           READ( var(12:LEN_TRIM(var)-4),* ) char_to_int
+       ELSEIF ( var(LEN_TRIM(var)-4:) == '_tire' )  THEN
+          READ( var(12:LEN_TRIM(var)-5),* ) char_to_int
        ELSE
           READ( var(12:),* ) char_to_int
        ENDIF
@@ -12805,6 +14284,8 @@
     ELSEIF ( var(7:11) ==  'm_bin' )  THEN
        IF ( var(LEN_TRIM(var)-3:) == '_tra' )  THEN
           READ( var(12:LEN_TRIM(var)-4),* ) char_to_int
+       ELSEIF ( var(LEN_TRIM(var)-4:) == '_tire' )  THEN
+          READ( var(12:LEN_TRIM(var)-5),* ) char_to_int
        ELSE
           READ( var(12:),* ) char_to_int
        ENDIF
@@ -12834,18 +14315,22 @@
              unit = '#/m3'
 ! MODIFICATION: Added output cases for new trace metal species
           CASE ( 's_PB', 's_HG', 's_NI', 's_CD', 's_AS', &
-                 's_PB_tra', 's_HG_tra', 's_NI_tra', 's_CD_tra', 's_AS_tra' )
+                 's_PB_tra', 's_HG_tra', 's_NI_tra', 's_CD_tra', 's_AS_tra', &
+                 's_PB_tire', 's_HG_tire', 's_NI_tire', 's_CD_tire', 's_AS_tire' )
              unit = 'kg/m3'
 
-          CASE ( 'LDSA', 'LDSA_tra' )
+          CASE ( 'LDSA', 'LDSA_tra', 'LDSA_tire' )
              unit = 'mum2/cm3'
 
           CASE ( 'PM0.1', 'PM2.5', 'PM10', 's_BC', 's_DU', 's_NH', 's_NO', 's_OC', 's_SO4', 's_SS',&
                  'PM0.1_tra', 'PM2.5_tra', 'PM10_tra', 's_BC_tra', 's_DU_tra', 's_NH_tra',          &
-                 's_NO_tra', 's_OC_tra', 's_SO4_tra', 's_SS_tra' )
+                 's_NO_tra', 's_OC_tra', 's_SO4_tra', 's_SS_tra', 'PM0.1_tire',                 &
+                 'PM2.5_tire', 'PM10_tire', 's_BC_tire', 's_DU_tire',               &
+                 's_NH_tire', 's_NO_tire', 's_OC_tire', 's_SO4_tire',               &
+                 's_SS_tire' )
              unit = 'kg/m3'
 
-          CASE ( 'N_UFP', 'Ntot', 'N_UFP_tra', 'Ntot_tra' )
+          CASE ( 'N_UFP', 'Ntot', 'N_UFP_tra', 'Ntot_tra', 'N_UFP_tire', 'Ntot_tire' )
              unit = '#/m3'
 
           CASE DEFAULT
@@ -12886,6 +14371,14 @@
 
 
     IF ( var(1:6) /= 'salsa_' )  THEN
+       unit = 'illegal'
+       RETURN
+    ENDIF
+    IF ( INDEX( var, '_tra' ) > 0  .AND.  .NOT. is_traffic )  THEN
+       unit = 'illegal'
+       RETURN
+    ENDIF
+    IF ( INDEX( var, '_tire' ) > 0  .AND.  .NOT. is_tire )  THEN
        unit = 'illegal'
        RETURN
     ENDIF
@@ -13182,6 +14675,150 @@
           unit = dopr_unit
           hom(:,2,dopr_index(var_count),:) = SPREAD( zu, 2, statistic_regions+1 )
 
+       CASE( 'LDSA_tire' )
+          salsa_pr_count = salsa_pr_count + 1
+          salsa_pr_index(salsa_pr_count) = 37
+          dopr_index(var_count) = pr_palm + max_pr_cs + max_pr_det + salsa_pr_count
+          dopr_unit = 'mum2/cm3'
+          unit = dopr_unit
+          hom(:,2,dopr_index(var_count),:) = SPREAD( zu, 2, statistic_regions+1 )
+
+       CASE( 'N_UFP_tire' )
+          salsa_pr_count = salsa_pr_count + 1
+          salsa_pr_index(salsa_pr_count) = 38
+          dopr_index(var_count) = pr_palm + max_pr_cs + max_pr_det + salsa_pr_count
+          dopr_unit = '#/m3'
+          unit = dopr_unit
+          hom(:,2,dopr_index(var_count),:) = SPREAD( zu, 2, statistic_regions+1 )
+
+       CASE( 'Ntot_tire' )
+          salsa_pr_count = salsa_pr_count + 1
+          salsa_pr_index(salsa_pr_count) = 39
+          dopr_index(var_count) = pr_palm + max_pr_cs + max_pr_det + salsa_pr_count
+          dopr_unit = '#/m3'
+          unit = dopr_unit
+          hom(:,2,dopr_index(var_count),:) = SPREAD( zu, 2, statistic_regions+1 )
+
+       CASE( 'PM0.1_tire' )
+          salsa_pr_count = salsa_pr_count + 1
+          salsa_pr_index(salsa_pr_count) = 40
+          dopr_index(var_count) = pr_palm + max_pr_cs + max_pr_det + salsa_pr_count
+          dopr_unit = 'kg/m3'
+          unit = dopr_unit
+          hom(:,2,dopr_index(var_count),:) = SPREAD( zu, 2, statistic_regions+1 )
+
+       CASE( 'PM2.5_tire' )
+          salsa_pr_count = salsa_pr_count + 1
+          salsa_pr_index(salsa_pr_count) = 41
+          dopr_index(var_count) = pr_palm + max_pr_cs + max_pr_det + salsa_pr_count
+          dopr_unit = 'kg/m3'
+          unit = dopr_unit
+          hom(:,2,dopr_index(var_count),:) = SPREAD( zu, 2, statistic_regions+1 )
+
+       CASE( 'PM10_tire' )
+          salsa_pr_count = salsa_pr_count + 1
+          salsa_pr_index(salsa_pr_count) = 42
+          dopr_index(var_count) = pr_palm + max_pr_cs + max_pr_det + salsa_pr_count
+          dopr_unit = 'kg/m3'
+          unit = dopr_unit
+          hom(:,2,dopr_index(var_count),:) = SPREAD( zu, 2, statistic_regions+1 )
+
+       CASE( 's_SO4_tire' )
+          salsa_pr_count = salsa_pr_count + 1
+          salsa_pr_index(salsa_pr_count) = 43
+          dopr_index(var_count) = pr_palm + max_pr_cs + max_pr_det + salsa_pr_count
+          dopr_unit = 'kg/m3'
+          unit = dopr_unit
+          hom(:,2,dopr_index(var_count),:) = SPREAD( zu, 2, statistic_regions+1 )
+
+       CASE( 's_OC_tire' )
+          salsa_pr_count = salsa_pr_count + 1
+          salsa_pr_index(salsa_pr_count) = 44
+          dopr_index(var_count) = pr_palm + max_pr_cs + max_pr_det + salsa_pr_count
+          dopr_unit = 'kg/m3'
+          unit = dopr_unit
+          hom(:,2,dopr_index(var_count),:) = SPREAD( zu, 2, statistic_regions+1 )
+
+       CASE( 's_BC_tire' )
+          salsa_pr_count = salsa_pr_count + 1
+          salsa_pr_index(salsa_pr_count) = 45
+          dopr_index(var_count) = pr_palm + max_pr_cs + max_pr_det + salsa_pr_count
+          dopr_unit = 'kg/m3'
+          unit = dopr_unit
+          hom(:,2,dopr_index(var_count),:) = SPREAD( zu, 2, statistic_regions+1 )
+
+       CASE( 's_DU_tire' )
+          salsa_pr_count = salsa_pr_count + 1
+          salsa_pr_index(salsa_pr_count) = 46
+          dopr_index(var_count) = pr_palm + max_pr_cs + max_pr_det + salsa_pr_count
+          dopr_unit = 'kg/m3'
+          unit = dopr_unit
+          hom(:,2,dopr_index(var_count),:) = SPREAD( zu, 2, statistic_regions+1 )
+
+       CASE( 's_SS_tire' )
+          salsa_pr_count = salsa_pr_count + 1
+          salsa_pr_index(salsa_pr_count) = 47
+          dopr_index(var_count) = pr_palm + max_pr_cs + max_pr_det + salsa_pr_count
+          dopr_unit = 'kg/m3'
+          unit = dopr_unit
+          hom(:,2,dopr_index(var_count),:) = SPREAD( zu, 2, statistic_regions+1 )
+
+       CASE( 's_NO_tire' )
+          salsa_pr_count = salsa_pr_count + 1
+          salsa_pr_index(salsa_pr_count) = 48
+          dopr_index(var_count) = pr_palm + max_pr_cs + max_pr_det + salsa_pr_count
+          dopr_unit = 'kg/m3'
+          unit = dopr_unit
+          hom(:,2,dopr_index(var_count),:) = SPREAD( zu, 2, statistic_regions+1 )
+
+       CASE( 's_NH_tire' )
+          salsa_pr_count = salsa_pr_count + 1
+          salsa_pr_index(salsa_pr_count) = 49
+          dopr_index(var_count) = pr_palm + max_pr_cs + max_pr_det + salsa_pr_count
+          dopr_unit = 'kg/m3'
+          unit = dopr_unit
+          hom(:,2,dopr_index(var_count),:) = SPREAD( zu, 2, statistic_regions+1 )
+
+       CASE( 's_PB_tire' )
+          salsa_pr_count = salsa_pr_count + 1
+          salsa_pr_index(salsa_pr_count) = 50
+          dopr_index(var_count) = pr_palm + max_pr_cs + max_pr_det + salsa_pr_count
+          dopr_unit = 'kg/m3'
+          unit = dopr_unit
+          hom(:,2,dopr_index(var_count),:) = SPREAD( zu, 2, statistic_regions+1 )
+
+       CASE( 's_HG_tire' )
+          salsa_pr_count = salsa_pr_count + 1
+          salsa_pr_index(salsa_pr_count) = 51
+          dopr_index(var_count) = pr_palm + max_pr_cs + max_pr_det + salsa_pr_count
+          dopr_unit = 'kg/m3'
+          unit = dopr_unit
+          hom(:,2,dopr_index(var_count),:) = SPREAD( zu, 2, statistic_regions+1 )
+
+       CASE( 's_NI_tire' )
+          salsa_pr_count = salsa_pr_count + 1
+          salsa_pr_index(salsa_pr_count) = 52
+          dopr_index(var_count) = pr_palm + max_pr_cs + max_pr_det + salsa_pr_count
+          dopr_unit = 'kg/m3'
+          unit = dopr_unit
+          hom(:,2,dopr_index(var_count),:) = SPREAD( zu, 2, statistic_regions+1 )
+
+       CASE( 's_CD_tire' )
+          salsa_pr_count = salsa_pr_count + 1
+          salsa_pr_index(salsa_pr_count) = 53
+          dopr_index(var_count) = pr_palm + max_pr_cs + max_pr_det + salsa_pr_count
+          dopr_unit = 'kg/m3'
+          unit = dopr_unit
+          hom(:,2,dopr_index(var_count),:) = SPREAD( zu, 2, statistic_regions+1 )
+
+       CASE( 's_AS_tire' )
+          salsa_pr_count = salsa_pr_count + 1
+          salsa_pr_index(salsa_pr_count) = 54
+          dopr_index(var_count) = pr_palm + max_pr_cs + max_pr_det + salsa_pr_count
+          dopr_unit = 'kg/m3'
+          unit = dopr_unit
+          hom(:,2,dopr_index(var_count),:) = SPREAD( zu, 2, statistic_regions+1 )
+
        CASE DEFAULT
           unit = 'illegal'
 
@@ -13220,6 +14857,8 @@
     REAL(wp) ::  mean_d    !< Particle diameter in micrometres
     REAL(wp) ::  temp_bin  !< temporary variable
     REAL(wp) ::  depo_fac  !< deposition factor for LDSA
+
+    LOGICAL  ::  l_tag_tra  !< .TRUE. for the traffic-exhaust tag, .FALSE. for the non-tailpipe tag
 
 
     IF ( mode == 'profiles' )  THEN
@@ -13531,7 +15170,8 @@
                 ENDIF
 !
 !--          Traffic profile indices (19-29)
-             CASE( 19 )  ! LDSA_tra
+             CASE( 19, 37 )  ! LDSA: traffic exhaust (19) / non-tailpipe (37)
+                l_tag_tra = ( salsa_pr_index(ii) == 19 )
                 DO  i = nxl, nxr
                    DO  j = nys, nyn
                       DO  k = nzb, nzt+1
@@ -13545,23 +15185,14 @@
                             ELSE
                                depo_fac = 0.0_wp
                             ENDIF
-                            temp_bin = temp_bin + depo_fac * aerosol_number_tra(ib)%conc(k,j,i) *  &
-                                       1.0E-12_wp * ( 0.5_wp * ra_dry(k,j,i,ib) * 2.0_wp )**2 * 4.0_wp * pi
-                         ENDDO
-                         sums_l(k,ind,tn) = sums_l(k,ind,tn) + temp_bin * rmask(j,i,sr) *          &
-                                           MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,i), 22 ) )
-                      ENDDO
-                   ENDDO
-                ENDDO
-
-             CASE( 20 )  ! N_UFP_tra
-                DO  i = nxl, nxr
-                   DO  j = nys, nyn
-                      DO  k = nzb, nzt+1
-                         temp_bin = 0.0_wp
-                         DO  ib = 1, nbins_aerosol
-                            IF ( 2.0_wp * ra_dry(k,j,i,ib) <= 0.1E-6_wp )  THEN
-                               temp_bin = temp_bin + aerosol_number_tra(ib)%conc(k,j,i)
+                            IF ( l_tag_tra )  THEN
+                               temp_bin = temp_bin + depo_fac *                                    &
+                                          aerosol_number_tra(ib)%conc(k,j,i) * 1.0E-12_wp *        &
+                                          ( 0.5_wp * ra_dry(k,j,i,ib) * 2.0_wp )**2 * 4.0_wp * pi
+                            ELSE
+                               temp_bin = temp_bin + depo_fac *                                    &
+                                          aerosol_number_tire(ib)%conc(k,j,i) * 1.0E-12_wp *  &
+                                          ( 0.5_wp * ra_dry(k,j,i,ib) * 2.0_wp )**2 * 4.0_wp * pi
                             ENDIF
                          ENDDO
                          sums_l(k,ind,tn) = sums_l(k,ind,tn) + temp_bin * rmask(j,i,sr) *          &
@@ -13570,13 +15201,20 @@
                    ENDDO
                 ENDDO
 
-             CASE( 21 )  ! Ntot_tra
+             CASE( 20, 38 )  ! N_UFP: traffic exhaust (20) / non-tailpipe (38)
+                l_tag_tra = ( salsa_pr_index(ii) == 20 )
                 DO  i = nxl, nxr
                    DO  j = nys, nyn
                       DO  k = nzb, nzt+1
                          temp_bin = 0.0_wp
                          DO  ib = 1, nbins_aerosol
-                            temp_bin = temp_bin + aerosol_number_tra(ib)%conc(k,j,i)
+                            IF ( 2.0_wp * ra_dry(k,j,i,ib) <= 0.1E-6_wp )  THEN
+                               IF ( l_tag_tra )  THEN
+                                  temp_bin = temp_bin + aerosol_number_tra(ib)%conc(k,j,i)
+                               ELSE
+                                  temp_bin = temp_bin + aerosol_number_tire(ib)%conc(k,j,i)
+                               ENDIF
+                            ENDIF
                          ENDDO
                          sums_l(k,ind,tn) = sums_l(k,ind,tn) + temp_bin * rmask(j,i,sr) *          &
                                            MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,i), 22 ) )
@@ -13584,7 +15222,27 @@
                    ENDDO
                 ENDDO
 
-             CASE( 22 )  ! PM0.1_tra
+             CASE( 21, 39 )  ! Ntot: traffic exhaust (21) / non-tailpipe (39)
+                l_tag_tra = ( salsa_pr_index(ii) == 21 )
+                DO  i = nxl, nxr
+                   DO  j = nys, nyn
+                      DO  k = nzb, nzt+1
+                         temp_bin = 0.0_wp
+                         DO  ib = 1, nbins_aerosol
+                            IF ( l_tag_tra )  THEN
+                               temp_bin = temp_bin + aerosol_number_tra(ib)%conc(k,j,i)
+                            ELSE
+                               temp_bin = temp_bin + aerosol_number_tire(ib)%conc(k,j,i)
+                            ENDIF
+                         ENDDO
+                         sums_l(k,ind,tn) = sums_l(k,ind,tn) + temp_bin * rmask(j,i,sr) *          &
+                                           MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,i), 22 ) )
+                      ENDDO
+                   ENDDO
+                ENDDO
+
+             CASE( 22, 40 )  ! PM0.1: traffic exhaust (22) / non-tailpipe (40)
+                l_tag_tra = ( salsa_pr_index(ii) == 22 )
                 DO  i = nxl, nxr
                    DO  j = nys, nyn
                       DO  k = nzb, nzt+1
@@ -13592,7 +15250,11 @@
                          DO  ib = 1, nbins_aerosol
                             IF ( 2.0_wp * ra_dry(k,j,i,ib) <= 0.1E-6_wp )  THEN
                                DO  ic = ib, nbins_aerosol * ncc, nbins_aerosol
-                                  temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                                  IF ( l_tag_tra )  THEN
+                                     temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                                  ELSE
+                                     temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                                  ENDIF
                                ENDDO
                             ENDIF
                          ENDDO
@@ -13602,7 +15264,8 @@
                    ENDDO
                 ENDDO
 
-             CASE( 23 )  ! PM2.5_tra
+             CASE( 23, 41 )  ! PM2.5: traffic exhaust (23) / non-tailpipe (41)
+                l_tag_tra = ( salsa_pr_index(ii) == 23 )
                 DO  i = nxl, nxr
                    DO  j = nys, nyn
                       DO  k = nzb, nzt+1
@@ -13610,7 +15273,11 @@
                          DO  ib = 1, nbins_aerosol
                             IF ( 2.0_wp * ra_dry(k,j,i,ib) <= 2.5E-6_wp )  THEN
                                DO  ic = ib, nbins_aerosol * ncc, nbins_aerosol
-                                  temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                                  IF ( l_tag_tra )  THEN
+                                     temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                                  ELSE
+                                     temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                                  ENDIF
                                ENDDO
                             ENDIF
                          ENDDO
@@ -13620,7 +15287,8 @@
                    ENDDO
                 ENDDO
 
-             CASE( 24 )  ! PM10_tra
+             CASE( 24, 42 )  ! PM10: traffic exhaust (24) / non-tailpipe (42)
+                l_tag_tra = ( salsa_pr_index(ii) == 24 )
                 DO  i = nxl, nxr
                    DO  j = nys, nyn
                       DO  k = nzb, nzt+1
@@ -13628,7 +15296,11 @@
                          DO  ib = 1, nbins_aerosol
                             IF ( 2.0_wp * ra_dry(k,j,i,ib) <= 10.0E-6_wp )  THEN
                                DO  ic = ib, nbins_aerosol * ncc, nbins_aerosol
-                                  temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                                  IF ( l_tag_tra )  THEN
+                                     temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                                  ELSE
+                                     temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                                  ENDIF
                                ENDDO
                             ENDIF
                          ENDDO
@@ -13638,14 +15310,19 @@
                    ENDDO
                 ENDDO
 
-             CASE( 25 )  ! s_SO4_tra
+             CASE( 25, 43 )  ! s_SO4: traffic exhaust (25) / non-tailpipe (43)
+                l_tag_tra = ( salsa_pr_index(ii) == 25 )
                 IF ( index_so4 > 0 )  THEN
                    DO  i = nxl, nxr
                       DO  j = nys, nyn
                          DO  k = nzb, nzt+1
                             temp_bin = 0.0_wp
                             DO  ic = ( index_so4-1 ) * nbins_aerosol + 1, index_so4 * nbins_aerosol
-                               temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               IF ( l_tag_tra )  THEN
+                                  temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               ELSE
+                                  temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                               ENDIF
                             ENDDO
                             sums_l(k,ind,tn) = sums_l(k,ind,tn) + temp_bin * rmask(j,i,sr) *      &
                                               MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,i), 22 ) )
@@ -13654,14 +15331,19 @@
                    ENDDO
                 ENDIF
 
-             CASE( 26 )  ! s_OC_tra
+             CASE( 26, 44 )  ! s_OC: traffic exhaust (26) / non-tailpipe (44)
+                l_tag_tra = ( salsa_pr_index(ii) == 26 )
                 IF ( index_oc > 0 )  THEN
                    DO  i = nxl, nxr
                       DO  j = nys, nyn
                          DO  k = nzb, nzt+1
                             temp_bin = 0.0_wp
                             DO  ic = ( index_oc-1 ) * nbins_aerosol + 1, index_oc * nbins_aerosol
-                               temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               IF ( l_tag_tra )  THEN
+                                  temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               ELSE
+                                  temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                               ENDIF
                             ENDDO
                             sums_l(k,ind,tn) = sums_l(k,ind,tn) + temp_bin * rmask(j,i,sr) *      &
                                               MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,i), 22 ) )
@@ -13670,14 +15352,19 @@
                    ENDDO
                 ENDIF
 
-             CASE( 27 )  ! s_BC_tra
+             CASE( 27, 45 )  ! s_BC: traffic exhaust (27) / non-tailpipe (45)
+                l_tag_tra = ( salsa_pr_index(ii) == 27 )
                 IF ( index_bc > 0 )  THEN
                    DO  i = nxl, nxr
                       DO  j = nys, nyn
                          DO  k = nzb, nzt+1
                             temp_bin = 0.0_wp
                             DO  ic = ( index_bc-1 ) * nbins_aerosol + 1, index_bc * nbins_aerosol
-                               temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               IF ( l_tag_tra )  THEN
+                                  temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               ELSE
+                                  temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                               ENDIF
                             ENDDO
                             sums_l(k,ind,tn) = sums_l(k,ind,tn) + temp_bin * rmask(j,i,sr) *      &
                                               MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,i), 22 ) )
@@ -13686,14 +15373,19 @@
                    ENDDO
                 ENDIF
 
-             CASE( 28 )  ! s_DU_tra
+             CASE( 28, 46 )  ! s_DU: traffic exhaust (28) / non-tailpipe (46)
+                l_tag_tra = ( salsa_pr_index(ii) == 28 )
                 IF ( index_du > 0 )  THEN
                    DO  i = nxl, nxr
                       DO  j = nys, nyn
                          DO  k = nzb, nzt+1
                             temp_bin = 0.0_wp
                             DO  ic = ( index_du-1 ) * nbins_aerosol + 1, index_du * nbins_aerosol
-                               temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               IF ( l_tag_tra )  THEN
+                                  temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               ELSE
+                                  temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                               ENDIF
                             ENDDO
                             sums_l(k,ind,tn) = sums_l(k,ind,tn) + temp_bin * rmask(j,i,sr) *      &
                                               MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,i), 22 ) )
@@ -13702,14 +15394,19 @@
                    ENDDO
                 ENDIF
 
-             CASE( 29 )  ! s_SS_tra
+             CASE( 29, 47 )  ! s_SS: traffic exhaust (29) / non-tailpipe (47)
+                l_tag_tra = ( salsa_pr_index(ii) == 29 )
                 IF ( index_ss > 0 )  THEN
                    DO  i = nxl, nxr
                       DO  j = nys, nyn
                          DO  k = nzb, nzt+1
                             temp_bin = 0.0_wp
                             DO  ic = ( index_ss-1 ) * nbins_aerosol + 1, index_ss * nbins_aerosol
-                               temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               IF ( l_tag_tra )  THEN
+                                  temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               ELSE
+                                  temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                               ENDIF
                             ENDDO
                             sums_l(k,ind,tn) = sums_l(k,ind,tn) + temp_bin * rmask(j,i,sr) *      &
                                               MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,i), 22 ) )
@@ -13718,14 +15415,19 @@
                    ENDDO
                 ENDIF
 
-             CASE( 30 )  ! s_NO_tra
+             CASE( 30, 48 )  ! s_NO: traffic exhaust (30) / non-tailpipe (48)
+                l_tag_tra = ( salsa_pr_index(ii) == 30 )
                 IF ( index_no > 0 )  THEN
                    DO  i = nxl, nxr
                       DO  j = nys, nyn
                          DO  k = nzb, nzt+1
                             temp_bin = 0.0_wp
                             DO  ic = ( index_no-1 ) * nbins_aerosol + 1, index_no * nbins_aerosol
-                               temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               IF ( l_tag_tra )  THEN
+                                  temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               ELSE
+                                  temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                               ENDIF
                             ENDDO
                             sums_l(k,ind,tn) = sums_l(k,ind,tn) + temp_bin * rmask(j,i,sr) *      &
                                               MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,i), 22 ) )
@@ -13734,14 +15436,19 @@
                    ENDDO
                 ENDIF
 
-             CASE( 31 )  ! s_NH_tra
+             CASE( 31, 49 )  ! s_NH: traffic exhaust (31) / non-tailpipe (49)
+                l_tag_tra = ( salsa_pr_index(ii) == 31 )
                 IF ( index_nh > 0 )  THEN
                    DO  i = nxl, nxr
                       DO  j = nys, nyn
                          DO  k = nzb, nzt+1
                             temp_bin = 0.0_wp
                             DO  ic = ( index_nh-1 ) * nbins_aerosol + 1, index_nh * nbins_aerosol
-                               temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               IF ( l_tag_tra )  THEN
+                                  temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               ELSE
+                                  temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                               ENDIF
                             ENDDO
                             sums_l(k,ind,tn) = sums_l(k,ind,tn) + temp_bin * rmask(j,i,sr) *      &
                                               MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,i), 22 ) )
@@ -13750,14 +15457,19 @@
                    ENDDO
                 ENDIF
 
-             CASE( 32 )  ! s_PB_tra
+             CASE( 32, 50 )  ! s_PB: traffic exhaust (32) / non-tailpipe (50)
+                l_tag_tra = ( salsa_pr_index(ii) == 32 )
                 IF ( index_pb > 0 )  THEN
                    DO  i = nxl, nxr
                       DO  j = nys, nyn
                          DO  k = nzb, nzt+1
                             temp_bin = 0.0_wp
                             DO  ic = ( index_pb-1 ) * nbins_aerosol + 1, index_pb * nbins_aerosol
-                               temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               IF ( l_tag_tra )  THEN
+                                  temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               ELSE
+                                  temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                               ENDIF
                             ENDDO
                             sums_l(k,ind,tn) = sums_l(k,ind,tn) + temp_bin * rmask(j,i,sr) *      &
                                               MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,i), 22 ) )
@@ -13766,14 +15478,19 @@
                    ENDDO
                 ENDIF
 
-             CASE( 33 )  ! s_HG_tra
+             CASE( 33, 51 )  ! s_HG: traffic exhaust (33) / non-tailpipe (51)
+                l_tag_tra = ( salsa_pr_index(ii) == 33 )
                 IF ( index_hg > 0 )  THEN
                    DO  i = nxl, nxr
                       DO  j = nys, nyn
                          DO  k = nzb, nzt+1
                             temp_bin = 0.0_wp
                             DO  ic = ( index_hg-1 ) * nbins_aerosol + 1, index_hg * nbins_aerosol
-                               temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               IF ( l_tag_tra )  THEN
+                                  temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               ELSE
+                                  temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                               ENDIF
                             ENDDO
                             sums_l(k,ind,tn) = sums_l(k,ind,tn) + temp_bin * rmask(j,i,sr) *      &
                                               MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,i), 22 ) )
@@ -13782,14 +15499,19 @@
                    ENDDO
                 ENDIF
 
-             CASE( 34 )  ! s_NI_tra
+             CASE( 34, 52 )  ! s_NI: traffic exhaust (34) / non-tailpipe (52)
+                l_tag_tra = ( salsa_pr_index(ii) == 34 )
                 IF ( index_ni > 0 )  THEN
                    DO  i = nxl, nxr
                       DO  j = nys, nyn
                          DO  k = nzb, nzt+1
                             temp_bin = 0.0_wp
                             DO  ic = ( index_ni-1 ) * nbins_aerosol + 1, index_ni * nbins_aerosol
-                               temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               IF ( l_tag_tra )  THEN
+                                  temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               ELSE
+                                  temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                               ENDIF
                             ENDDO
                             sums_l(k,ind,tn) = sums_l(k,ind,tn) + temp_bin * rmask(j,i,sr) *      &
                                               MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,i), 22 ) )
@@ -13798,14 +15520,19 @@
                    ENDDO
                 ENDIF
 
-             CASE( 35 )  ! s_CD_tra
+             CASE( 35, 53 )  ! s_CD: traffic exhaust (35) / non-tailpipe (53)
+                l_tag_tra = ( salsa_pr_index(ii) == 35 )
                 IF ( index_cd > 0 )  THEN
                    DO  i = nxl, nxr
                       DO  j = nys, nyn
                          DO  k = nzb, nzt+1
                             temp_bin = 0.0_wp
                             DO  ic = ( index_cd-1 ) * nbins_aerosol + 1, index_cd * nbins_aerosol
-                               temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               IF ( l_tag_tra )  THEN
+                                  temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               ELSE
+                                  temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                               ENDIF
                             ENDDO
                             sums_l(k,ind,tn) = sums_l(k,ind,tn) + temp_bin * rmask(j,i,sr) *      &
                                               MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,i), 22 ) )
@@ -13814,14 +15541,19 @@
                    ENDDO
                 ENDIF
 
-             CASE( 36 )  ! s_AS_tra
+             CASE( 36, 54 )  ! s_AS: traffic exhaust (36) / non-tailpipe (54)
+                l_tag_tra = ( salsa_pr_index(ii) == 36 )
                 IF ( index_as > 0 )  THEN
                    DO  i = nxl, nxr
                       DO  j = nys, nyn
                          DO  k = nzb, nzt+1
                             temp_bin = 0.0_wp
                             DO  ic = ( index_as-1 ) * nbins_aerosol + 1, index_as * nbins_aerosol
-                               temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               IF ( l_tag_tra )  THEN
+                                  temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               ELSE
+                                  temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                               ENDIF
                             ENDDO
                             sums_l(k,ind,tn) = sums_l(k,ind,tn) + temp_bin * rmask(j,i,sr) *      &
                                               MERGE( 1.0_wp, 0.0_wp, BTEST( topo_flags(k,j,i), 22 ) )
@@ -13867,6 +15599,7 @@
     INTEGER(iwp) ::  k            !<
 
     LOGICAL ::  found    !< flag if output variable is found
+    LOGICAL ::  l_tag_tra !< .TRUE. for the traffic-exhaust tag, .FALSE. for the non-tailpipe tag
 
     REAL(wp) ::  df       !< For calculating LDSA: fraction of particles depositing in the alveolar
                           !< (or tracheobronchial) region of the lung. Depends on the particle size
@@ -13881,7 +15614,12 @@
     IF ( mode == 'allocate' )  THEN
 
        IF ( variable(7:11) ==  'N_bin' )  THEN
-          IF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
+          IF ( variable(LEN_TRIM(variable)-4:) == '_tire' )  THEN
+             IF ( .NOT. ALLOCATED( nbins_av_tire ) )  THEN
+                ALLOCATE( nbins_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg,nbins_aerosol) )
+             ENDIF
+             nbins_av_tire = 0.0_wp
+          ELSEIF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
              IF ( .NOT. ALLOCATED( nbins_av_tra ) )  THEN
                 ALLOCATE( nbins_av_tra(nzb:nzt+1,nysg:nyng,nxlg:nxrg,nbins_aerosol) )
              ENDIF
@@ -13894,7 +15632,12 @@
           ENDIF
 
        ELSEIF ( variable(7:11) ==  'm_bin' )  THEN
-          IF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
+          IF ( variable(LEN_TRIM(variable)-4:) == '_tire' )  THEN
+             IF ( .NOT. ALLOCATED( mbins_av_tire ) )  THEN
+                ALLOCATE( mbins_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg,nbins_aerosol) )
+             ENDIF
+             mbins_av_tire = 0.0_wp
+          ELSEIF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
              IF ( .NOT. ALLOCATED( mbins_av_tra ) )  THEN
                 ALLOCATE( mbins_av_tra(nzb:nzt+1,nysg:nyng,nxlg:nxrg,nbins_aerosol) )
              ENDIF
@@ -13964,11 +15707,23 @@
                 ENDIF
                 ldsa_av_tra = 0.0_wp
 
+             CASE ( 'LDSA_tire' )
+                IF ( .NOT. ALLOCATED( ldsa_av_tire ) )  THEN
+                   ALLOCATE( ldsa_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                ENDIF
+                ldsa_av_tire = 0.0_wp
+
              CASE ( 'N_UFP_tra' )
                 IF ( .NOT. ALLOCATED( nufp_av_tra ) )  THEN
                    ALLOCATE( nufp_av_tra(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
                 ENDIF
                 nufp_av_tra = 0.0_wp
+
+             CASE ( 'N_UFP_tire' )
+                IF ( .NOT. ALLOCATED( nufp_av_tire ) )  THEN
+                   ALLOCATE( nufp_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                ENDIF
+                nufp_av_tire = 0.0_wp
 
              CASE ( 'Ntot_tra' )
                 IF ( .NOT. ALLOCATED( ntot_av_tra ) )  THEN
@@ -13976,11 +15731,23 @@
                 ENDIF
                 ntot_av_tra = 0.0_wp
 
+             CASE ( 'Ntot_tire' )
+                IF ( .NOT. ALLOCATED( ntot_av_tire ) )  THEN
+                   ALLOCATE( ntot_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                ENDIF
+                ntot_av_tire = 0.0_wp
+
              CASE ( 'PM0.1_tra' )
                 IF ( .NOT. ALLOCATED( pm01_av_tra ) )  THEN
                    ALLOCATE( pm01_av_tra(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
                 ENDIF
                 pm01_av_tra = 0.0_wp
+
+             CASE ( 'PM0.1_tire' )
+                IF ( .NOT. ALLOCATED( pm01_av_tire ) )  THEN
+                   ALLOCATE( pm01_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                ENDIF
+                pm01_av_tire = 0.0_wp
 
              CASE ( 'PM2.5_tra' )
                 IF ( .NOT. ALLOCATED( pm25_av_tra ) )  THEN
@@ -13988,11 +15755,23 @@
                 ENDIF
                 pm25_av_tra = 0.0_wp
 
+             CASE ( 'PM2.5_tire' )
+                IF ( .NOT. ALLOCATED( pm25_av_tire ) )  THEN
+                   ALLOCATE( pm25_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                ENDIF
+                pm25_av_tire = 0.0_wp
+
              CASE ( 'PM10_tra' )
                 IF ( .NOT. ALLOCATED( pm10_av_tra ) )  THEN
                    ALLOCATE( pm10_av_tra(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
                 ENDIF
                 pm10_av_tra = 0.0_wp
+
+             CASE ( 'PM10_tire' )
+                IF ( .NOT. ALLOCATED( pm10_av_tire ) )  THEN
+                   ALLOCATE( pm10_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                ENDIF
+                pm10_av_tire = 0.0_wp
 
              CASE ( 's_BC', 's_DU', 's_NH', 's_NO', 's_OC', 's_SO4', 's_SS' )
                 IF ( .NOT. ALLOCATED( s_mass_av ) )  THEN
@@ -14016,7 +15795,22 @@
     ELSEIF ( mode == 'sum' )  THEN
 
        IF ( variable(7:11) ==  'N_bin' )  THEN
-          IF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
+          IF ( variable(LEN_TRIM(variable)-4:) == '_tire' )  THEN
+             IF ( ALLOCATED( nbins_av_tire ) )  THEN
+                READ( variable(12:LEN_TRIM(variable)-5),* ) char_to_int
+                IF ( char_to_int >= 1  .AND.  char_to_int <= SUM( nbin ) )  THEN
+                   ib = char_to_int
+                   DO i = nxl, nxr
+                      DO j = nys, nyn
+                         DO k = nzb, nzt+1
+                            nbins_av_tire(k,j,i,ib) = nbins_av_tire(k,j,i,ib) +             &
+                                 aerosol_number_tire(ib)%conc(k,j,i)
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDIF
+             ENDIF
+          ELSEIF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
              IF ( ALLOCATED( nbins_av_tra ) )  THEN
                 READ( variable(12:LEN_TRIM(variable)-4),* ) char_to_int
                 IF ( char_to_int >= 1  .AND. char_to_int <= SUM( nbin ) )  THEN
@@ -14045,7 +15839,25 @@
           ENDIF
 
        ELSEIF ( variable(7:11) ==  'm_bin' )  THEN
-          IF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
+          IF ( variable(LEN_TRIM(variable)-4:) == '_tire' )  THEN
+             IF ( ALLOCATED( mbins_av_tire ) )  THEN
+                READ( variable(12:LEN_TRIM(variable)-5),* ) char_to_int
+                IF ( char_to_int >= 1  .AND.  char_to_int <= SUM( nbin ) )  THEN
+                   ib = char_to_int
+                   DO i = nxl, nxr
+                      DO j = nys, nyn
+                         DO k = nzb, nzt+1
+                            temp_bin = 0.0_wp
+                            DO ic = ib, nbins_aerosol * ncomponents_mass, nbins_aerosol
+                               temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                            ENDDO
+                            mbins_av_tire(k,j,i,ib) = mbins_av_tire(k,j,i,ib) + temp_bin
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDIF
+             ENDIF
+          ELSEIF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
              IF ( ALLOCATED( mbins_av_tra ) )  THEN
                 READ( variable(12:LEN_TRIM(variable)-4),* ) char_to_int
                 IF ( char_to_int >= 1  .AND. char_to_int <= SUM( nbin ) )  THEN
@@ -14181,6 +15993,30 @@
                    ENDDO
                 ENDIF
 
+             CASE ( 'LDSA_tire' )
+                IF ( ALLOCATED( ldsa_av_tire ) )  THEN
+                   DO  i = nxl, nxr
+                      DO  j = nys, nyn
+                         DO  k = nzb, nzt+1
+                            temp_bin = 0.0_wp
+                            DO  ib = 1, nbins_aerosol
+                               mean_d = 1.0E+6_wp * ra_dry(k,j,i,ib) * 2.0_wp
+                               IF ( mean_d > 0.0_wp )  THEN
+                                  df = ( 0.058_wp + 0.015_wp * EXP( -0.5_wp * ( LOG10( mean_d ) &
+                                                        + 1.28_wp )**2 ) + 0.202_wp * EXP(       &
+                                                        -0.5_wp * ( LOG10( mean_d ) - 1.70_wp )**2 ) )
+                               ELSE
+                                  df = 0.0_wp
+                               ENDIF
+                               temp_bin = temp_bin + df * aerosol_number_tire(ib)%conc(k,j,i) *     &
+                                          1.0E-12_wp * ( 0.5_wp * ra_dry(k,j,i,ib) * 2.0_wp )**2 * 4.0_wp * pi
+                            ENDDO
+                            ldsa_av_tire(k,j,i) = ldsa_av_tire(k,j,i) + temp_bin
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDIF
+
              CASE ( 'N_UFP' )
                 IF ( ALLOCATED( nufp_av ) )  THEN
                    DO  i = nxl, nxr
@@ -14215,6 +16051,23 @@
                    ENDDO
                 ENDIF
 
+             CASE ( 'N_UFP_tire' )
+                IF ( ALLOCATED( nufp_av_tire ) )  THEN
+                   DO  i = nxl, nxr
+                      DO  j = nys, nyn
+                         DO  k = nzb, nzt+1
+                            temp_bin = 0.0_wp
+                            DO  ib = 1, nbins_aerosol
+                               IF ( 2.0_wp * ra_dry(k,j,i,ib) <= 0.1E-6_wp )  THEN
+                                  temp_bin = temp_bin + aerosol_number_tire(ib)%conc(k,j,i)
+                               ENDIF
+                            ENDDO
+                            nufp_av_tire(k,j,i) = nufp_av_tire(k,j,i) + temp_bin
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDIF
+
              CASE ( 'Ntot' )
                IF ( ALLOCATED( ntot_av ) )  THEN
                    DO  i = nxl, nxr
@@ -14235,6 +16088,19 @@
                          DO  k = nzb, nzt+1
                             DO  ib = 1, nbins_aerosol
                                ntot_av_tra(k,j,i) = ntot_av_tra(k,j,i) + aerosol_number_tra(ib)%conc(k,j,i)
+                            ENDDO
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDIF
+
+             CASE ( 'Ntot_tire' )
+               IF ( ALLOCATED( ntot_av_tire ) )  THEN
+                   DO  i = nxl, nxr
+                      DO  j = nys, nyn
+                         DO  k = nzb, nzt+1
+                            DO  ib = 1, nbins_aerosol
+                               ntot_av_tire(k,j,i) = ntot_av_tire(k,j,i) + aerosol_number_tire(ib)%conc(k,j,i)
                             ENDDO
                          ENDDO
                       ENDDO
@@ -14279,6 +16145,25 @@
                    ENDDO
                 ENDIF
 
+             CASE ( 'PM0.1_tire' )
+                IF ( ALLOCATED( pm01_av_tire ) )  THEN
+                   DO  i = nxl, nxr
+                      DO  j = nys, nyn
+                         DO  k = nzb, nzt+1
+                            temp_bin = 0.0_wp
+                            DO  ib = 1, nbins_aerosol
+                               IF ( 2.0_wp * ra_dry(k,j,i,ib) <= 0.1E-6_wp )  THEN
+                                  DO  ic = ib, nbins_aerosol * ncc, nbins_aerosol
+                                     temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                                  ENDDO
+                               ENDIF
+                            ENDDO
+                            pm01_av_tire(k,j,i) = pm01_av_tire(k,j,i) + temp_bin
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDIF
+
              CASE ( 'PM2.5' )
                 IF ( ALLOCATED( pm25_av ) )  THEN
                    DO  i = nxl, nxr
@@ -14317,6 +16202,25 @@
                    ENDDO
                 ENDIF
 
+             CASE ( 'PM2.5_tire' )
+                IF ( ALLOCATED( pm25_av_tire ) )  THEN
+                   DO  i = nxl, nxr
+                      DO  j = nys, nyn
+                         DO  k = nzb, nzt+1
+                            temp_bin = 0.0_wp
+                            DO  ib = 1, nbins_aerosol
+                               IF ( 2.0_wp * ra_dry(k,j,i,ib) <= 2.5E-6_wp )  THEN
+                                  DO  ic = ib, nbins_aerosol * ncc, nbins_aerosol
+                                     temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                                  ENDDO
+                               ENDIF
+                            ENDDO
+                            pm25_av_tire(k,j,i) = pm25_av_tire(k,j,i) + temp_bin
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDIF
+
              CASE ( 'PM10' )
                 IF ( ALLOCATED( pm10_av ) )  THEN
                    DO  i = nxl, nxr
@@ -14350,6 +16254,25 @@
                                ENDIF
                             ENDDO
                             pm10_av_tra(k,j,i) = pm10_av_tra(k,j,i) + temp_bin
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDIF
+
+             CASE ( 'PM10_tire' )
+                IF ( ALLOCATED( pm10_av_tire ) )  THEN
+                   DO  i = nxl, nxr
+                      DO  j = nys, nyn
+                         DO  k = nzb, nzt+1
+                            temp_bin = 0.0_wp
+                            DO  ib = 1, nbins_aerosol
+                               IF ( 2.0_wp * ra_dry(k,j,i,ib) <= 10.0E-6_wp )  THEN
+                                  DO  ic = ib, nbins_aerosol * ncc, nbins_aerosol
+                                     temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                                  ENDDO
+                               ENDIF
+                            ENDDO
+                            pm10_av_tire(k,j,i) = pm10_av_tire(k,j,i) + temp_bin
                          ENDDO
                       ENDDO
                    ENDDO
@@ -14397,7 +16320,22 @@
     ELSEIF ( mode == 'average' )  THEN
 
        IF ( variable(7:11) ==  'N_bin' )  THEN
-          IF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
+          IF ( variable(LEN_TRIM(variable)-4:) == '_tire' )  THEN
+             IF ( ALLOCATED( nbins_av_tire ) )  THEN
+                READ( variable(12:LEN_TRIM(variable)-5),* ) char_to_int
+                IF ( char_to_int >= 1  .AND.  char_to_int <= SUM( nbin ) )  THEN
+                   ib = char_to_int
+                   DO i = nxl, nxr
+                      DO j = nys, nyn
+                         DO k = nzb, nzt+1
+                            nbins_av_tire(k,j,i,ib) = nbins_av_tire(k,j,i,ib) /             &
+                                 REAL( average_count_3d, KIND=wp )
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDIF
+             ENDIF
+          ELSEIF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
              IF ( ALLOCATED( nbins_av_tra ) )  THEN
                 READ( variable(12:LEN_TRIM(variable)-4),* ) char_to_int
                 IF ( char_to_int >= 1  .AND. char_to_int <= SUM( nbin ) )  THEN
@@ -14426,7 +16364,22 @@
           ENDIF
 
        ELSEIF ( variable(7:11) ==  'm_bin' )  THEN
-          IF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
+          IF ( variable(LEN_TRIM(variable)-4:) == '_tire' )  THEN
+             IF ( ALLOCATED( mbins_av_tire ) )  THEN
+                READ( variable(12:LEN_TRIM(variable)-5),* ) char_to_int
+                IF ( char_to_int >= 1  .AND.  char_to_int <= SUM( nbin ) )  THEN
+                   ib = char_to_int
+                   DO i = nxl, nxr
+                      DO j = nys, nyn
+                         DO k = nzb, nzt+1
+                            mbins_av_tire(k,j,i,ib) = mbins_av_tire(k,j,i,ib) /             &
+                                 REAL( average_count_3d, KIND=wp )
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDIF
+             ENDIF
+          ELSEIF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
              IF ( ALLOCATED( mbins_av_tra ) )  THEN
                 READ( variable(12:LEN_TRIM(variable)-4),* ) char_to_int
                 IF ( char_to_int >= 1  .AND. char_to_int <= SUM( nbin ) )  THEN
@@ -14623,6 +16576,42 @@ CASE ( 'LDSA_tra' )
                  ENDDO
               ENDIF
 
+CASE ( 'LDSA_tire' )
+              IF ( .NOT. ALLOCATED( ldsa_av_tire ) )  THEN
+                 ALLOCATE( ldsa_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                 ldsa_av_tire = 0.0_wp
+              ENDIF
+              to_be_resorted => ldsa_av_tire
+              IF ( mode == 'average' )  THEN
+                 DO  i = nxl, nxr
+                    DO  j = nys, nyn
+                       DO  k = nzb, nzt+1
+                          temp_bin = 0.0_wp
+                          DO  ib = 1, nbins_aerosol
+                             mean_d = 1.0E+6_wp * ra_dry(k,j,i,ib) * 2.0_wp
+                             IF ( mean_d > 0.0_wp )  THEN
+                                df = ( 0.058_wp + 0.015_wp * EXP( -0.5_wp * ( LOG10( mean_d ) + 1.28_wp )**2 ) &
+                                     + 0.202_wp * EXP( -0.5_wp * ( LOG10( mean_d ) - 1.70_wp )**2 ) )
+                             ELSE
+                                df = 0.0_wp
+                             ENDIF
+                             temp_bin = temp_bin + df * aerosol_number_tire(ib)%conc(k,j,i) * &
+                                        1.0E-12_wp * ( 0.5_wp * ra_dry(k,j,i,ib) * 2.0_wp )**2 * 4.0_wp * pi
+                          ENDDO
+                          to_be_resorted(k,j,i) = to_be_resorted(k,j,i) + temp_bin
+                       ENDDO
+                    ENDDO
+                 ENDDO
+              ELSE
+                 DO  i = nxl, nxr
+                    DO  j = nys, nyn
+                       DO  k = nzb, nzt+1
+                          to_be_resorted(k,j,i) = to_be_resorted(k,j,i) / REAL( average_count_3d, KIND=wp )
+                       ENDDO
+                    ENDDO
+                 ENDDO
+              ENDIF
+
            CASE ( 'PM0.1_tra' )
               IF ( .NOT. ALLOCATED( pm01_av_tra ) )  THEN
                  ALLOCATE( pm01_av_tra(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
@@ -14638,6 +16627,38 @@ CASE ( 'LDSA_tra' )
                              IF ( 2.0_wp * ra_dry(k,j,i,ib) <= 0.1E-6_wp )  THEN
                                 DO  ic = ib, nbins_aerosol * ncc, nbins_aerosol
                                    temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                                ENDDO
+                             ENDIF
+                          ENDDO
+                          to_be_resorted(k,j,i) = to_be_resorted(k,j,i) + temp_bin
+                       ENDDO
+                    ENDDO
+                 ENDDO
+              ELSE
+                 DO  i = nxl, nxr
+                    DO  j = nys, nyn
+                       DO  k = nzb, nzt+1
+                          to_be_resorted(k,j,i) = to_be_resorted(k,j,i) / REAL( average_count_3d, KIND=wp )
+                       ENDDO
+                    ENDDO
+                 ENDDO
+              ENDIF
+
+           CASE ( 'PM0.1_tire' )
+              IF ( .NOT. ALLOCATED( pm01_av_tire ) )  THEN
+                 ALLOCATE( pm01_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                 pm01_av_tire = 0.0_wp
+              ENDIF
+              to_be_resorted => pm01_av_tire
+              IF ( mode == 'average' )  THEN
+                 DO  i = nxl, nxr
+                    DO  j = nys, nyn
+                       DO  k = nzb, nzt+1
+                          temp_bin = 0.0_wp
+                          DO  ib = 1, nbins_aerosol
+                             IF ( 2.0_wp * ra_dry(k,j,i,ib) <= 0.1E-6_wp )  THEN
+                                DO  ic = ib, nbins_aerosol * ncc, nbins_aerosol
+                                   temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
                                 ENDDO
                              ENDIF
                           ENDDO
@@ -14687,6 +16708,38 @@ CASE ( 'LDSA_tra' )
                  ENDDO
               ENDIF
 
+           CASE ( 'PM2.5_tire' )
+              IF ( .NOT. ALLOCATED( pm25_av_tire ) )  THEN
+                 ALLOCATE( pm25_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                 pm25_av_tire = 0.0_wp
+              ENDIF
+              to_be_resorted => pm25_av_tire
+              IF ( mode == 'average' )  THEN
+                 DO  i = nxl, nxr
+                    DO  j = nys, nyn
+                       DO  k = nzb, nzt+1
+                          temp_bin = 0.0_wp
+                          DO  ib = 1, nbins_aerosol
+                             IF ( 2.0_wp * ra_dry(k,j,i,ib) <= 2.5E-6_wp )  THEN
+                                DO  ic = ib, nbins_aerosol * ncc, nbins_aerosol
+                                   temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                                ENDDO
+                             ENDIF
+                          ENDDO
+                          to_be_resorted(k,j,i) = to_be_resorted(k,j,i) + temp_bin
+                       ENDDO
+                    ENDDO
+                 ENDDO
+              ELSE
+                 DO  i = nxl, nxr
+                    DO  j = nys, nyn
+                       DO  k = nzb, nzt+1
+                          to_be_resorted(k,j,i) = to_be_resorted(k,j,i) / REAL( average_count_3d, KIND=wp )
+                       ENDDO
+                    ENDDO
+                 ENDDO
+              ENDIF
+
            CASE ( 'PM10_tra' )
               IF ( .NOT. ALLOCATED( pm10_av_tra ) )  THEN
                  ALLOCATE( pm10_av_tra(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
@@ -14702,6 +16755,38 @@ CASE ( 'LDSA_tra' )
                              IF ( 2.0_wp * ra_dry(k,j,i,ib) <= 10.0E-6_wp )  THEN
                                 DO  ic = ib, nbins_aerosol * ncc, nbins_aerosol
                                    temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                                ENDDO
+                             ENDIF
+                          ENDDO
+                          to_be_resorted(k,j,i) = to_be_resorted(k,j,i) + temp_bin
+                       ENDDO
+                    ENDDO
+                 ENDDO
+              ELSE
+                 DO  i = nxl, nxr
+                    DO  j = nys, nyn
+                       DO  k = nzb, nzt+1
+                          to_be_resorted(k,j,i) = to_be_resorted(k,j,i) / REAL( average_count_3d, KIND=wp )
+                       ENDDO
+                    ENDDO
+                 ENDDO
+              ENDIF
+
+           CASE ( 'PM10_tire' )
+              IF ( .NOT. ALLOCATED( pm10_av_tire ) )  THEN
+                 ALLOCATE( pm10_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                 pm10_av_tire = 0.0_wp
+              ENDIF
+              to_be_resorted => pm10_av_tire
+              IF ( mode == 'average' )  THEN
+                 DO  i = nxl, nxr
+                    DO  j = nys, nyn
+                       DO  k = nzb, nzt+1
+                          temp_bin = 0.0_wp
+                          DO  ib = 1, nbins_aerosol
+                             IF ( 2.0_wp * ra_dry(k,j,i,ib) <= 10.0E-6_wp )  THEN
+                                DO  ic = ib, nbins_aerosol * ncc, nbins_aerosol
+                                   temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
                                 ENDDO
                              ENDIF
                           ENDDO
@@ -14749,6 +16834,36 @@ CASE ( 'LDSA_tra' )
                  ENDDO
               ENDIF
 
+           CASE ( 'N_UFP_tire' )
+              IF ( .NOT. ALLOCATED( nufp_av_tire ) )  THEN
+                 ALLOCATE( nufp_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                 nufp_av_tire = 0.0_wp
+              ENDIF
+              to_be_resorted => nufp_av_tire
+              IF ( mode == 'average' )  THEN
+                 DO  i = nxl, nxr
+                    DO  j = nys, nyn
+                       DO  k = nzb, nzt+1
+                          temp_bin = 0.0_wp
+                          DO  ib = 1, nbins_aerosol
+                             IF ( 2.0_wp * ra_dry(k,j,i,ib) <= 0.1E-6_wp )  THEN
+                                temp_bin = temp_bin + aerosol_number_tire(ib)%conc(k,j,i)
+                             ENDIF
+                          ENDDO
+                          to_be_resorted(k,j,i) = to_be_resorted(k,j,i) + temp_bin
+                       ENDDO
+                    ENDDO
+                 ENDDO
+              ELSE
+                 DO  i = nxl, nxr
+                    DO  j = nys, nyn
+                       DO  k = nzb, nzt+1
+                          to_be_resorted(k,j,i) = to_be_resorted(k,j,i) / REAL( average_count_3d, KIND=wp )
+                       ENDDO
+                    ENDDO
+                 ENDDO
+              ENDIF
+
            CASE ( 'Ntot_tra' )
               IF ( .NOT. ALLOCATED( ntot_av_tra ) )  THEN
                  ALLOCATE( ntot_av_tra(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
@@ -14762,6 +16877,34 @@ CASE ( 'LDSA_tra' )
                           temp_bin = 0.0_wp
                           DO  ib = 1, nbins_aerosol
                              temp_bin = temp_bin + aerosol_number_tra(ib)%conc(k,j,i)
+                          ENDDO
+                          to_be_resorted(k,j,i) = to_be_resorted(k,j,i) + temp_bin
+                       ENDDO
+                    ENDDO
+                 ENDDO
+              ELSE
+                 DO  i = nxl, nxr
+                    DO  j = nys, nyn
+                       DO  k = nzb, nzt+1
+                          to_be_resorted(k,j,i) = to_be_resorted(k,j,i) / REAL( average_count_3d, KIND=wp )
+                       ENDDO
+                    ENDDO
+                 ENDDO
+              ENDIF
+
+           CASE ( 'Ntot_tire' )
+              IF ( .NOT. ALLOCATED( ntot_av_tire ) )  THEN
+                 ALLOCATE( ntot_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                 ntot_av_tire = 0.0_wp
+              ENDIF
+              to_be_resorted => ntot_av_tire
+              IF ( mode == 'average' )  THEN
+                 DO  i = nxl, nxr
+                    DO  j = nys, nyn
+                       DO  k = nzb, nzt+1
+                          temp_bin = 0.0_wp
+                          DO  ib = 1, nbins_aerosol
+                             temp_bin = temp_bin + aerosol_number_tire(ib)%conc(k,j,i)
                           ENDDO
                           to_be_resorted(k,j,i) = to_be_resorted(k,j,i) + temp_bin
                        ENDDO
@@ -14819,10 +16962,62 @@ CASE ( 'LDSA_tra' )
                  found = .FALSE.
               ENDIF
 
-           CASE ( 's_PB_tra', 's_HG_tra', 's_NI_tra', 's_CD_tra', 's_AS_tra' )
-              IF ( .NOT. ALLOCATED( s_mass_av_tra ) )  THEN
-                 ALLOCATE( s_mass_av_tra(nzb:nzt+1,nysg:nyng,nxlg:nxrg,maxspec) )
-                 s_mass_av_tra = 0.0_wp
+           CASE ( 's_SO4_tire', 's_OC_tire', 's_BC_tire', 's_DU_tire', 's_SS_tire', &
+                  's_NO_tire', 's_NH_tire' )
+              IF ( .NOT. ALLOCATED( s_mass_av_tire ) )  THEN
+                 ALLOCATE( s_mass_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg,maxspec) )
+                 s_mass_av_tire = 0.0_wp
+              ENDIF
+              found_index = -1
+              IF ( variable(7:10) == 's_SO' .AND. index_so4 > 0 )  found_index = index_so4
+              IF ( variable(7:10) == 's_OC' .AND. index_oc > 0 )   found_index = index_oc
+              IF ( variable(7:10) == 's_BC' .AND. index_bc > 0 )   found_index = index_bc
+              IF ( variable(7:10) == 's_DU' .AND. index_du > 0 )   found_index = index_du
+              IF ( variable(7:10) == 's_SS' .AND. index_ss > 0 )   found_index = index_ss
+              IF ( variable(7:10) == 's_NO' .AND. index_no > 0 )   found_index = index_no
+              IF ( variable(7:10) == 's_NH' .AND. index_nh > 0 )   found_index = index_nh
+              IF ( found_index > 0 )  THEN
+                 IF ( mode == 'average' )  THEN
+                    DO  i = nxl, nxr
+                       DO  j = nys, nyn
+                          DO  k = nzb, nzt+1
+                             temp_bin = 0.0_wp
+                             DO  ib = 1, nbins_aerosol
+                                ic = ( found_index-1 ) * nbins_aerosol + ib
+                                temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                             ENDDO
+                             s_mass_av_tire(k,j,i,found_index) = s_mass_av_tire(k,j,i,found_index) + temp_bin
+                          ENDDO
+                       ENDDO
+                    ENDDO
+                 ELSE
+                    DO  i = nxl, nxr
+                       DO  j = nys, nyn
+                          DO  k = nzb, nzt+1
+                             s_mass_av_tire(k,j,i,found_index) = s_mass_av_tire(k,j,i,found_index) / &
+                                                                REAL( average_count_3d, KIND=wp )
+                          ENDDO
+                       ENDDO
+                    ENDDO
+                 ENDIF
+              ELSE
+                 found = .FALSE.
+              ENDIF
+
+           CASE ( 's_PB_tra', 's_HG_tra', 's_NI_tra', 's_CD_tra', 's_AS_tra',                     &
+                  's_PB_tire', 's_HG_tire', 's_NI_tire', 's_CD_tire',             &
+                  's_AS_tire' )
+              l_tag_tra = ( INDEX( variable, '_tra' ) > 0 )
+              IF ( l_tag_tra )  THEN
+                 IF ( .NOT. ALLOCATED( s_mass_av_tra ) )  THEN
+                    ALLOCATE( s_mass_av_tra(nzb:nzt+1,nysg:nyng,nxlg:nxrg,maxspec) )
+                    s_mass_av_tra = 0.0_wp
+                 ENDIF
+              ELSE
+                 IF ( .NOT. ALLOCATED( s_mass_av_tire ) )  THEN
+                    ALLOCATE( s_mass_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg,maxspec) )
+                    s_mass_av_tire = 0.0_wp
+                 ENDIF
               ENDIF
               found_index = -1
               IF ( variable(7:10) == 's_PB' .AND. index_pb > 0 )  found_index = index_pb
@@ -14838,9 +17033,17 @@ CASE ( 'LDSA_tra' )
                              temp_bin = 0.0_wp
                              DO  ib = 1, nbins_aerosol
                                 ic = ( found_index-1 ) * nbins_aerosol + ib
-                                temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                                IF ( l_tag_tra )  THEN
+                                   temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                                ELSE
+                                   temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                                ENDIF
                              ENDDO
-                             s_mass_av_tra(k,j,i,found_index) = s_mass_av_tra(k,j,i,found_index) + temp_bin
+                             IF ( l_tag_tra )  THEN
+                                s_mass_av_tra(k,j,i,found_index) = s_mass_av_tra(k,j,i,found_index) + temp_bin
+                             ELSE
+                                s_mass_av_tire(k,j,i,found_index) = s_mass_av_tire(k,j,i,found_index) + temp_bin
+                             ENDIF
                           ENDDO
                        ENDDO
                     ENDDO
@@ -14848,8 +17051,13 @@ CASE ( 'LDSA_tra' )
                     DO  i = nxl, nxr
                        DO  j = nys, nyn
                           DO  k = nzb, nzt+1
-                             s_mass_av_tra(k,j,i,found_index) = s_mass_av_tra(k,j,i,found_index) / &
-                                                                REAL( average_count_3d, KIND=wp )
+                             IF ( l_tag_tra )  THEN
+                                s_mass_av_tra(k,j,i,found_index) = s_mass_av_tra(k,j,i,found_index) /      &
+                                                                   REAL( average_count_3d, KIND=wp )
+                             ELSE
+                                s_mass_av_tire(k,j,i,found_index) =                                     &
+                                   s_mass_av_tire(k,j,i,found_index) / REAL( average_count_3d, KIND=wp )
+                             ENDIF
                           ENDDO
                        ENDDO
                     ENDDO
@@ -14897,6 +17105,7 @@ CASE ( 'LDSA_tra' )
 
     LOGICAL ::  found  !<
     LOGICAL ::  two_d  !< flag parameter to indicate 2D variables (horizontal cross sections)
+    LOGICAL ::  l_tag_tra  !< .TRUE. for the traffic-exhaust tag, .FALSE. for the non-tailpipe tag
 
     REAL(wp) ::  df                       !< For calculating LDSA: fraction of particles
                                           !< depositing in the alveolar (or tracheobronchial)
@@ -14916,9 +17125,13 @@ CASE ( 'LDSA_tra' )
 
     IF ( variable(7:11)  == 'N_bin' )  THEN
 
-       IF ( variable(LEN_TRIM(variable)-7:) == '_tra_xy' .OR. &
-            variable(LEN_TRIM(variable)-7:) == '_tra_xz' .OR. &
-            variable(LEN_TRIM(variable)-7:) == '_tra_yz' )  THEN
+       IF ( INDEX( variable, '_tire_xy' ) > 0 .OR. &
+            INDEX( variable, '_tire_xz' ) > 0 .OR. &
+            INDEX( variable, '_tire_yz' ) > 0 )  THEN
+          READ( variable(12:LEN_TRIM(variable)-8),* ) char_to_int
+       ELSEIF ( INDEX( variable, '_tra_xy' ) > 0 .OR. &
+            INDEX( variable, '_tra_xz' ) > 0 .OR. &
+            INDEX( variable, '_tra_yz' ) > 0 )  THEN
           READ( variable( 12:LEN( TRIM( variable ) ) - 7 ), * ) char_to_int
        ELSE
           READ( variable( 12:LEN( TRIM( variable ) ) - 3 ), * ) char_to_int
@@ -14931,9 +17144,11 @@ CASE ( 'LDSA_tra' )
                 DO  j = nys, nyn
                    DO  k = nzb_do, nzt_do
                       IF ( BTEST( topo_flags(k,j,i), 0 ) )  THEN
-                         IF ( variable(LEN_TRIM(variable)-7:) == '_tra_xy' .OR. &
-                              variable(LEN_TRIM(variable)-7:) == '_tra_xz' .OR. &
-                              variable(LEN_TRIM(variable)-7:) == '_tra_yz' )  THEN
+                         IF ( INDEX( variable, '_tire_' ) > 0 )  THEN
+                            local_pf(i,j,k) = aerosol_number_tire(ib)%conc(k,j,i)
+                         ELSEIF ( INDEX( variable, '_tra_xy' ) > 0 .OR. &
+                              INDEX( variable, '_tra_xz' ) > 0 .OR. &
+                              INDEX( variable, '_tra_yz' ) > 0 )  THEN
                             local_pf(i,j,k) = aerosol_number_tra(ib)%conc(k,j,i)
                          ELSE
                             local_pf(i,j,k) = aerosol_number(ib)%conc(k,j,i)
@@ -14943,9 +17158,21 @@ CASE ( 'LDSA_tra' )
                 ENDDO
              ENDDO
           ELSE
-             IF ( variable(LEN_TRIM(variable)-7:) == '_tra_xy' .OR. &
-                  variable(LEN_TRIM(variable)-7:) == '_tra_xz' .OR. &
-                  variable(LEN_TRIM(variable)-7:) == '_tra_yz' )  THEN
+             IF ( INDEX( variable, '_tire_' ) > 0 )  THEN
+                IF ( .NOT. ALLOCATED( nbins_av_tire ) )  THEN
+                   ALLOCATE( nbins_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg,nbins_aerosol) )
+                   nbins_av_tire = 0.0_wp
+                ENDIF
+                DO  i = nxl, nxr
+                   DO  j = nys, nyn
+                      DO  k = nzb_do, nzt_do
+                         local_pf(i,j,k) = nbins_av_tire(k,j,i,ib)
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ELSEIF ( INDEX( variable, '_tra_xy' ) > 0 .OR. &
+                  INDEX( variable, '_tra_xz' ) > 0 .OR. &
+                  INDEX( variable, '_tra_yz' ) > 0 )  THEN
                 IF ( .NOT. ALLOCATED( nbins_av_tra ) )  THEN
                    ALLOCATE( nbins_av_tra(nzb:nzt+1,nysg:nyng,nxlg:nxrg,nbins_aerosol) )
                    nbins_av_tra = 0.0_wp
@@ -14976,9 +17203,13 @@ CASE ( 'LDSA_tra' )
 
     ELSEIF ( variable(7:11)  == 'm_bin' )  THEN
 
-       IF ( variable(LEN_TRIM(variable)-7:) == '_tra_xy' .OR. &
-            variable(LEN_TRIM(variable)-7:) == '_tra_xz' .OR. &
-            variable(LEN_TRIM(variable)-7:) == '_tra_yz' )  THEN
+       IF ( INDEX( variable, '_tire_xy' ) > 0 .OR. &
+            INDEX( variable, '_tire_xz' ) > 0 .OR. &
+            INDEX( variable, '_tire_yz' ) > 0 )  THEN
+          READ( variable(12:LEN_TRIM(variable)-8),* ) char_to_int
+       ELSEIF ( INDEX( variable, '_tra_xy' ) > 0 .OR. &
+            INDEX( variable, '_tra_xz' ) > 0 .OR. &
+            INDEX( variable, '_tra_yz' ) > 0 )  THEN
           READ( variable( 12:LEN( TRIM( variable ) ) - 7 ), * ) char_to_int
        ELSE
           READ( variable( 12:LEN( TRIM( variable ) ) - 3 ), * ) char_to_int
@@ -14993,9 +17224,11 @@ CASE ( 'LDSA_tra' )
                       IF ( BTEST( topo_flags(k,j,i), 0 ) )  THEN
                          temp_bin = 0.0_wp
                          DO  ic = ib, ncomponents_mass * nbins_aerosol, nbins_aerosol
-                            IF ( variable(LEN_TRIM(variable)-7:) == '_tra_xy' .OR. &
-                                 variable(LEN_TRIM(variable)-7:) == '_tra_xz' .OR. &
-                                 variable(LEN_TRIM(variable)-7:) == '_tra_yz' )  THEN
+                            IF ( INDEX( variable, '_tire_' ) > 0 )  THEN
+                               temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                            ELSEIF ( INDEX( variable, '_tra_xy' ) > 0 .OR. &
+                                 INDEX( variable, '_tra_xz' ) > 0 .OR. &
+                                 INDEX( variable, '_tra_yz' ) > 0 )  THEN
                                temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
                             ELSE
                                temp_bin = temp_bin + aerosol_mass(ic)%conc(k,j,i)
@@ -15007,9 +17240,21 @@ CASE ( 'LDSA_tra' )
                 ENDDO
              ENDDO
           ELSE
-             IF ( variable(LEN_TRIM(variable)-7:) == '_tra_xy' .OR. &
-                  variable(LEN_TRIM(variable)-7:) == '_tra_xz' .OR. &
-                  variable(LEN_TRIM(variable)-7:) == '_tra_yz' )  THEN
+             IF ( INDEX( variable, '_tire_' ) > 0 )  THEN
+                IF ( .NOT. ALLOCATED( mbins_av_tire ) )  THEN
+                   ALLOCATE( mbins_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg,nbins_aerosol) )
+                   mbins_av_tire = 0.0_wp
+                ENDIF
+                DO  i = nxl, nxr
+                   DO  j = nys, nyn
+                      DO  k = nzb_do, nzt_do
+                         local_pf(i,j,k) = mbins_av_tire(k,j,i,ib)
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ELSEIF ( INDEX( variable, '_tra_xy' ) > 0 .OR. &
+                  INDEX( variable, '_tra_xz' ) > 0 .OR. &
+                  INDEX( variable, '_tra_yz' ) > 0 )  THEN
                 IF ( .NOT. ALLOCATED( mbins_av_tra ) )  THEN
                    ALLOCATE( mbins_av_tra(nzb:nzt+1,nysg:nyng,nxlg:nxrg,nbins_aerosol) )
                    mbins_av_tra = 0.0_wp
@@ -15394,6 +17639,29 @@ CASE ( 'LDSA_tra' )
                 ENDDO
               IF ( mode == 'xy' )  grid = 'zu'
 
+CASE ( 'LDSA_tire' )
+                DO  i = nxl, nxr
+                   DO  j = nys, nyn
+                      DO  k = nzb_do, nzt_do
+                         temp_bin = 0.0_wp
+                         DO  ib = 1, nbins_aerosol
+                            mean_d = 1.0E+6_wp * ra_dry(k,j,i,ib) * 2.0_wp
+                            IF ( mean_d > 0.0_wp )  THEN
+                               df = ( 0.058_wp + 0.015_wp * EXP( -0.5_wp * ( LOG10( mean_d ) &
+                                                     + 1.28_wp )**2 ) + 0.202_wp * EXP(       &
+                                                     -0.5_wp * ( LOG10( mean_d ) - 1.70_wp )**2 ) )
+                            ELSE
+                               df = 0.0_wp
+                            ENDIF
+                            temp_bin = temp_bin + df * aerosol_number_tire(ib)%conc(k,j,i) *     &
+                                       1.0E-12_wp * ( 0.5_wp * ra_dry(k,j,i,ib) * 2.0_wp )**2 * 4.0_wp * pi
+                         ENDDO
+                         local_pf(i,j,k) = temp_bin
+                      ENDDO
+                   ENDDO
+                ENDDO
+              IF ( mode == 'xy' )  grid = 'zu'
+
            CASE ( 'PM0.1_tra' )
                 DO  i = nxl, nxr
                    DO  j = nys, nyn
@@ -15411,6 +17679,23 @@ CASE ( 'LDSA_tra' )
                    ENDDO
                 ENDDO
 
+           CASE ( 'PM0.1_tire' )
+                DO  i = nxl, nxr
+                   DO  j = nys, nyn
+                      DO  k = nzb_do, nzt_do
+                         temp_bin = 0.0_wp
+                         DO  ib = 1, nbins_aerosol
+                            IF ( 2.0_wp * ra_dry(k,j,i,ib) <= 0.1E-6_wp )  THEN
+                               DO  ic = ib, nbins_aerosol * ncc, nbins_aerosol
+                                  temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                               ENDDO
+                            ENDIF
+                         ENDDO
+                         local_pf(i,j,k) = temp_bin
+                      ENDDO
+                   ENDDO
+                ENDDO
+
            CASE ( 'PM2.5_tra' )
                 DO  i = nxl, nxr
                    DO  j = nys, nyn
@@ -15420,6 +17705,23 @@ CASE ( 'LDSA_tra' )
                             IF ( 2.0_wp * ra_dry(k,j,i,ib) <= 2.5E-6_wp )  THEN
                                DO  ic = ib, nbins_aerosol * ncc, nbins_aerosol
                                   temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               ENDDO
+                            ENDIF
+                         ENDDO
+                         local_pf(i,j,k) = temp_bin
+                      ENDDO
+                   ENDDO
+                ENDDO
+
+           CASE ( 'PM2.5_tire' )
+                DO  i = nxl, nxr
+                   DO  j = nys, nyn
+                      DO  k = nzb_do, nzt_do
+                         temp_bin = 0.0_wp
+                         DO  ib = 1, nbins_aerosol
+                            IF ( 2.0_wp * ra_dry(k,j,i,ib) <= 2.5E-6_wp )  THEN
+                               DO  ic = ib, nbins_aerosol * ncc, nbins_aerosol
+                                  temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
                                ENDDO
                             ENDIF
                          ENDDO
@@ -15446,18 +17748,103 @@ CASE ( 'LDSA_tra' )
                 ENDDO
               IF ( mode == 'xy' )  grid = 'zu'
 
-           CASE ( 'N_UFP_tra', 'Ntot_tra' )
+           CASE ( 'PM10_tire' )
                 DO  i = nxl, nxr
                    DO  j = nys, nyn
                       DO  k = nzb_do, nzt_do
                          temp_bin = 0.0_wp
                          DO  ib = 1, nbins_aerosol
-                            temp_bin = temp_bin + aerosol_number_tra(ib)%conc(k,j,i)
+                            IF ( 2.0_wp * ra_dry(k,j,i,ib) <= 10.0E-6_wp )  THEN
+                               DO  ic = ib, nbins_aerosol * ncc, nbins_aerosol
+                                  temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                               ENDDO
+                            ENDIF
                          ENDDO
                          local_pf(i,j,k) = temp_bin
                       ENDDO
                    ENDDO
                 ENDDO
+              IF ( mode == 'xy' )  grid = 'zu'
+
+           CASE ( 'N_UFP_tra', 'Ntot_tra', 'N_UFP_tire', 'Ntot_tire' )
+              l_tag_tra = ( INDEX( variable, '_tra' ) > 0 )
+              found_index = 0
+              IF ( variable(7:11) == 'N_UFP' )  found_index = 1
+              IF ( variable(7:10) == 'Ntot' )   found_index = 2
+              IF ( av == 0 )  THEN
+                 DO  i = nxl, nxr
+                    DO  j = nys, nyn
+                       DO  k = nzb_do, nzt_do
+                          temp_bin = 0.0_wp
+                          DO  ib = 1, nbins_aerosol
+                             IF ( found_index == 1 )  THEN
+                                IF ( 2.0_wp * ra_dry(k,j,i,ib) > 0.1E-6_wp )  CYCLE
+                             ENDIF
+                             IF ( l_tag_tra )  THEN
+                                temp_bin = temp_bin + aerosol_number_tra(ib)%conc(k,j,i)
+                             ELSE
+                                temp_bin = temp_bin + aerosol_number_tire(ib)%conc(k,j,i)
+                             ENDIF
+                          ENDDO
+                          local_pf(i,j,k) = temp_bin
+                       ENDDO
+                    ENDDO
+                 ENDDO
+              ELSE
+                 IF ( l_tag_tra )  THEN
+                    IF ( found_index == 1 )  THEN
+                       IF ( .NOT. ALLOCATED( nufp_av_tra ) )  THEN
+                          ALLOCATE( nufp_av_tra(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                          nufp_av_tra = 0.0_wp
+                       ENDIF
+                       DO  i = nxl, nxr
+                          DO  j = nys, nyn
+                             DO  k = nzb_do, nzt_do
+                                local_pf(i,j,k) = nufp_av_tra(k,j,i)
+                             ENDDO
+                          ENDDO
+                       ENDDO
+                    ELSE
+                       IF ( .NOT. ALLOCATED( ntot_av_tra ) )  THEN
+                          ALLOCATE( ntot_av_tra(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                          ntot_av_tra = 0.0_wp
+                       ENDIF
+                       DO  i = nxl, nxr
+                          DO  j = nys, nyn
+                             DO  k = nzb_do, nzt_do
+                                local_pf(i,j,k) = ntot_av_tra(k,j,i)
+                             ENDDO
+                          ENDDO
+                       ENDDO
+                    ENDIF
+                 ELSE
+                    IF ( found_index == 1 )  THEN
+                       IF ( .NOT. ALLOCATED( nufp_av_tire ) )  THEN
+                          ALLOCATE( nufp_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                          nufp_av_tire = 0.0_wp
+                       ENDIF
+                       DO  i = nxl, nxr
+                          DO  j = nys, nyn
+                             DO  k = nzb_do, nzt_do
+                                local_pf(i,j,k) = nufp_av_tire(k,j,i)
+                             ENDDO
+                          ENDDO
+                       ENDDO
+                    ELSE
+                       IF ( .NOT. ALLOCATED( ntot_av_tire ) )  THEN
+                          ALLOCATE( ntot_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                          ntot_av_tire = 0.0_wp
+                       ENDIF
+                       DO  i = nxl, nxr
+                          DO  j = nys, nyn
+                             DO  k = nzb_do, nzt_do
+                                local_pf(i,j,k) = ntot_av_tire(k,j,i)
+                             ENDDO
+                          ENDDO
+                       ENDDO
+                    ENDIF
+                 ENDIF
+              ENDIF
               IF ( mode == 'xy' )  grid = 'zu'
 
            CASE ( 's_SO4_tra', 's_OC_tra', 's_BC_tra', 's_DU_tra', 's_SS_tra', &
@@ -15488,7 +17875,38 @@ CASE ( 'LDSA_tra' )
                 ENDIF
               IF ( mode == 'xy' )  grid = 'zu'
 
-           CASE ( 's_PB_tra', 's_HG_tra', 's_NI_tra', 's_CD_tra', 's_AS_tra' )
+           CASE ( 's_SO4_tire', 's_OC_tire', 's_BC_tire', 's_DU_tire', 's_SS_tire', &
+                  's_NO_tire', 's_NH_tire' )
+                found_index = -1
+                IF ( variable(7:10) == 's_SO' .AND. index_so4 > 0 )  found_index = index_so4
+                IF ( variable(7:10) == 's_OC' .AND. index_oc > 0 )   found_index = index_oc
+                IF ( variable(7:10) == 's_BC' .AND. index_bc > 0 )   found_index = index_bc
+                IF ( variable(7:10) == 's_DU' .AND. index_du > 0 )   found_index = index_du
+                IF ( variable(7:10) == 's_SS' .AND. index_ss > 0 )   found_index = index_ss
+                IF ( variable(7:10) == 's_NO' .AND. index_no > 0 )   found_index = index_no
+                IF ( variable(7:10) == 's_NH' .AND. index_nh > 0 )   found_index = index_nh
+                IF ( found_index > 0 )  THEN
+                   DO  i = nxl, nxr
+                      DO  j = nys, nyn
+                         DO  k = nzb_do, nzt_do
+                            temp_bin = 0.0_wp
+                            DO  ib = 1, nbins_aerosol
+                               ic = ( found_index-1 ) * nbins_aerosol + ib
+                               temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                            ENDDO
+                            local_pf(i,j,k) = temp_bin
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ELSE
+                   found = .FALSE.
+                ENDIF
+              IF ( mode == 'xy' )  grid = 'zu'
+
+           CASE ( 's_PB_tra', 's_HG_tra', 's_NI_tra', 's_CD_tra', 's_AS_tra',                      &
+                  's_PB_tire', 's_HG_tire', 's_NI_tire', 's_CD_tire',              &
+                  's_AS_tire' )
+                l_tag_tra = ( INDEX( variable, '_tra' ) > 0 )
                 found_index = -1
                 IF ( variable(7:10) == 's_PB' .AND. index_pb > 0 )  found_index = index_pb
                 IF ( variable(7:10) == 's_HG' .AND. index_hg > 0 )  found_index = index_hg
@@ -15502,7 +17920,11 @@ CASE ( 'LDSA_tra' )
                             temp_bin = 0.0_wp
                             DO  ib = 1, nbins_aerosol
                                ic = ( found_index-1 ) * nbins_aerosol + ib
-                               temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               IF ( l_tag_tra )  THEN
+                                  temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               ELSE
+                                  temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                               ENDIF
                             ENDDO
                             local_pf(i,j,k) = temp_bin
                          ENDDO
@@ -15545,6 +17967,7 @@ CASE ( 'LDSA_tra' )
 
     LOGICAL, INTENT(INOUT) ::  found     !< flag if output variable is found
     LOGICAL, INTENT(INOUT) ::  resorted  !< flag if output is resorted
+    LOGICAL ::  l_tag_tra                !< .TRUE. for the traffic tag, .FALSE. for the non-tailpipe tag
 
     REAL(wp), DIMENSION(nxl:nxr,nys:nyn,nzb_do:nzt_do), INTENT(INOUT) ::  local_pf  !< local array
                                                         !< to which output data is resorted to
@@ -15569,7 +17992,9 @@ CASE ( 'LDSA_tra' )
     temp_bin = 0.0_wp
 
     IF ( variable(7:11) == 'N_bin' )  THEN
-       IF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
+       IF ( variable(LEN_TRIM(variable)-4:) == '_tire' )  THEN
+          READ( variable(12:LEN_TRIM(variable)-5),* ) char_to_int
+       ELSEIF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
           READ( variable(12:LEN_TRIM(variable)-4),* ) char_to_int
        ELSE
           READ( variable(12:),* ) char_to_int
@@ -15581,7 +18006,9 @@ CASE ( 'LDSA_tra' )
              DO  i = nxl, nxr
                 DO  j = nys, nyn
                    DO  k = nzb_do, nzt_do
-                      IF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
+                      IF ( variable(LEN_TRIM(variable)-4:) == '_tire' )  THEN
+                         local_pf(i,j,k) = aerosol_number_tire(ib)%conc(k,j,i)
+                      ELSEIF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
                          local_pf(i,j,k) = aerosol_number_tra(ib)%conc(k,j,i)
                       ELSE
                          local_pf(i,j,k) = aerosol_number(ib)%conc(k,j,i)
@@ -15590,7 +18017,19 @@ CASE ( 'LDSA_tra' )
                 ENDDO
              ENDDO
           ELSE
-             IF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
+             IF ( variable(LEN_TRIM(variable)-4:) == '_tire' )  THEN
+                IF ( .NOT. ALLOCATED( nbins_av_tire ) )  THEN
+                   ALLOCATE( nbins_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg,nbins_aerosol) )
+                   nbins_av_tire = 0.0_wp
+                ENDIF
+                DO i = nxl, nxr
+                   DO j = nys, nyn
+                      DO k = nzb_do, nzt_do
+                         local_pf(i,j,k) = nbins_av_tire(k,j,i,ib)
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ELSEIF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
                 IF ( .NOT. ALLOCATED( nbins_av_tra ) )  THEN
                    ALLOCATE( nbins_av_tra(nzb:nzt+1,nysg:nyng,nxlg:nxrg,nbins_aerosol) )
                    nbins_av_tra = 0.0_wp
@@ -15619,7 +18058,9 @@ CASE ( 'LDSA_tra' )
        ENDIF
 
     ELSEIF ( variable(7:11) == 'm_bin' )  THEN
-       IF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
+       IF ( variable(LEN_TRIM(variable)-4:) == '_tire' )  THEN
+          READ( variable(12:LEN_TRIM(variable)-5),* ) char_to_int
+       ELSEIF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
           READ( variable(12:LEN_TRIM(variable)-4),* ) char_to_int
        ELSE
           READ( variable(12:),* ) char_to_int
@@ -15633,7 +18074,9 @@ CASE ( 'LDSA_tra' )
                    DO  k = nzb_do, nzt_do
                       temp_bin = 0.0_wp
                       DO  ic = ib, ncomponents_mass * nbins_aerosol, nbins_aerosol
-                         IF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
+                         IF ( variable(LEN_TRIM(variable)-4:) == '_tire' )  THEN
+                            temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                         ELSEIF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
                             temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
                          ELSE
                             temp_bin = temp_bin + aerosol_mass(ic)%conc(k,j,i)
@@ -15644,7 +18087,19 @@ CASE ( 'LDSA_tra' )
                 ENDDO
              ENDDO
           ELSE
-             IF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
+             IF ( variable(LEN_TRIM(variable)-4:) == '_tire' )  THEN
+                IF ( .NOT. ALLOCATED( mbins_av_tire ) )  THEN
+                   ALLOCATE( mbins_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg,nbins_aerosol) )
+                   mbins_av_tire = 0.0_wp
+                ENDIF
+                DO i = nxl, nxr
+                   DO j = nys, nyn
+                      DO k = nzb_do, nzt_do
+                         local_pf(i,j,k) = mbins_av_tire(k,j,i,ib)
+                      ENDDO
+                   ENDDO
+                ENDDO
+             ELSEIF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
                 IF ( .NOT. ALLOCATED( mbins_av_tra ) )  THEN
                    ALLOCATE( mbins_av_tra(nzb:nzt+1,nysg:nyng,nxlg:nxrg,nbins_aerosol) )
                    mbins_av_tra = 0.0_wp
@@ -16003,6 +18458,28 @@ CASE ( 'LDSA_tra' )
                    ENDDO
                 ENDDO
 
+CASE ( 'LDSA_tire' )
+                DO  i = nxl, nxr
+                   DO  j = nys, nyn
+                      DO  k = nzb_do, nzt_do
+                         temp_bin = 0.0_wp
+                         DO  ib = 1, nbins_aerosol
+                            mean_d = 1.0E+6_wp * ra_dry(k,j,i,ib) * 2.0_wp
+                            IF ( mean_d > 0.0_wp )  THEN
+                               df = ( 0.058_wp + 0.015_wp * EXP( -0.5_wp * ( LOG10( mean_d ) &
+                                                     + 1.28_wp )**2 ) + 0.202_wp * EXP(       &
+                                                     -0.5_wp * ( LOG10( mean_d ) - 1.70_wp )**2 ) )
+                            ELSE
+                               df = 0.0_wp
+                            ENDIF
+                            temp_bin = temp_bin + df * aerosol_number_tire(ib)%conc(k,j,i) *     &
+                                       1.0E-12_wp * ( 0.5_wp * ra_dry(k,j,i,ib) * 2.0_wp )**2 * 4.0_wp * pi
+                         ENDDO
+                         local_pf(i,j,k) = temp_bin
+                      ENDDO
+                   ENDDO
+                ENDDO
+
              CASE ( 'PM0.1_tra' )
                 DO  i = nxl, nxr
                    DO  j = nys, nyn
@@ -16012,6 +18489,23 @@ CASE ( 'LDSA_tra' )
                             IF ( 2.0_wp * ra_dry(k,j,i,ib) <= 0.1E-6_wp )  THEN
                                DO  ic = ib, nbins_aerosol * ncc, nbins_aerosol
                                   temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               ENDDO
+                            ENDIF
+                         ENDDO
+                         local_pf(i,j,k) = temp_bin
+                      ENDDO
+                   ENDDO
+                ENDDO
+
+             CASE ( 'PM0.1_tire' )
+                DO  i = nxl, nxr
+                   DO  j = nys, nyn
+                      DO  k = nzb_do, nzt_do
+                         temp_bin = 0.0_wp
+                         DO  ib = 1, nbins_aerosol
+                            IF ( 2.0_wp * ra_dry(k,j,i,ib) <= 0.1E-6_wp )  THEN
+                               DO  ic = ib, nbins_aerosol * ncc, nbins_aerosol
+                                  temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
                                ENDDO
                             ENDIF
                          ENDDO
@@ -16037,6 +18531,23 @@ CASE ( 'LDSA_tra' )
                    ENDDO
                 ENDDO
 
+             CASE ( 'PM2.5_tire' )
+                DO  i = nxl, nxr
+                   DO  j = nys, nyn
+                      DO  k = nzb_do, nzt_do
+                         temp_bin = 0.0_wp
+                         DO  ib = 1, nbins_aerosol
+                            IF ( 2.0_wp * ra_dry(k,j,i,ib) <= 2.5E-6_wp )  THEN
+                               DO  ic = ib, nbins_aerosol * ncc, nbins_aerosol
+                                  temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                               ENDDO
+                            ENDIF
+                         ENDDO
+                         local_pf(i,j,k) = temp_bin
+                      ENDDO
+                   ENDDO
+                ENDDO
+
              CASE ( 'PM10_tra' )
                 DO  i = nxl, nxr
                    DO  j = nys, nyn
@@ -16046,6 +18557,23 @@ CASE ( 'LDSA_tra' )
                             IF ( 2.0_wp * ra_dry(k,j,i,ib) <= 10.0E-6_wp )  THEN
                                DO  ic = ib, nbins_aerosol * ncc, nbins_aerosol
                                   temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               ENDDO
+                            ENDIF
+                         ENDDO
+                         local_pf(i,j,k) = temp_bin
+                      ENDDO
+                   ENDDO
+                ENDDO
+
+             CASE ( 'PM10_tire' )
+                DO  i = nxl, nxr
+                   DO  j = nys, nyn
+                      DO  k = nzb_do, nzt_do
+                         temp_bin = 0.0_wp
+                         DO  ib = 1, nbins_aerosol
+                            IF ( 2.0_wp * ra_dry(k,j,i,ib) <= 10.0E-6_wp )  THEN
+                               DO  ic = ib, nbins_aerosol * ncc, nbins_aerosol
+                                  temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
                                ENDDO
                             ENDIF
                          ENDDO
@@ -16069,6 +18597,21 @@ CASE ( 'LDSA_tra' )
                    ENDDO
                 ENDDO
 
+             CASE ( 'N_UFP_tire' )
+                DO  i = nxl, nxr
+                   DO  j = nys, nyn
+                      DO  k = nzb_do, nzt_do
+                         temp_bin = 0.0_wp
+                         DO  ib = 1, nbins_aerosol
+                            IF ( 2.0_wp * ra_dry(k,j,i,ib) <= 0.1E-6_wp )  THEN
+                               temp_bin = temp_bin + aerosol_number_tire(ib)%conc(k,j,i)
+                            ENDIF
+                         ENDDO
+                         local_pf(i,j,k) = temp_bin
+                      ENDDO
+                   ENDDO
+                ENDDO
+
              CASE ( 'Ntot_tra' )
                 DO  i = nxl, nxr
                    DO  j = nys, nyn
@@ -16076,6 +18619,19 @@ CASE ( 'LDSA_tra' )
                          temp_bin = 0.0_wp
                          DO  ib = 1, nbins_aerosol
                             temp_bin = temp_bin + aerosol_number_tra(ib)%conc(k,j,i)
+                         ENDDO
+                         local_pf(i,j,k) = temp_bin
+                      ENDDO
+                   ENDDO
+                ENDDO
+
+             CASE ( 'Ntot_tire' )
+                DO  i = nxl, nxr
+                   DO  j = nys, nyn
+                      DO  k = nzb_do, nzt_do
+                         temp_bin = 0.0_wp
+                         DO  ib = 1, nbins_aerosol
+                            temp_bin = temp_bin + aerosol_number_tire(ib)%conc(k,j,i)
                          ENDDO
                          local_pf(i,j,k) = temp_bin
                       ENDDO
@@ -16091,6 +18647,24 @@ CASE ( 'LDSA_tra' )
                             DO  ib = 1, nbins_aerosol
                                ic = ( index_so4-1 ) * nbins_aerosol + ib
                                temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                            ENDDO
+                            local_pf(i,j,k) = temp_bin
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ELSE
+                   found = .FALSE.
+                ENDIF
+
+             CASE ( 's_SO4_tire' )
+                IF ( index_so4 > 0 )  THEN
+                   DO  i = nxl, nxr
+                      DO  j = nys, nyn
+                         DO  k = nzb_do, nzt_do
+                            temp_bin = 0.0_wp
+                            DO  ib = 1, nbins_aerosol
+                               ic = ( index_so4-1 ) * nbins_aerosol + ib
+                               temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
                             ENDDO
                             local_pf(i,j,k) = temp_bin
                          ENDDO
@@ -16118,6 +18692,24 @@ CASE ( 'LDSA_tra' )
                    found = .FALSE.
                 ENDIF
 
+             CASE ( 's_OC_tire' )
+                IF ( index_oc > 0 )  THEN
+                   DO  i = nxl, nxr
+                      DO  j = nys, nyn
+                         DO  k = nzb_do, nzt_do
+                            temp_bin = 0.0_wp
+                            DO  ib = 1, nbins_aerosol
+                               ic = ( index_oc-1 ) * nbins_aerosol + ib
+                               temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                            ENDDO
+                            local_pf(i,j,k) = temp_bin
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ELSE
+                   found = .FALSE.
+                ENDIF
+
              CASE ( 's_BC_tra' )
                 IF ( index_bc > 0 )  THEN
                    DO  i = nxl, nxr
@@ -16127,6 +18719,24 @@ CASE ( 'LDSA_tra' )
                             DO  ib = 1, nbins_aerosol
                                ic = ( index_bc-1 ) * nbins_aerosol + ib
                                temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                            ENDDO
+                            local_pf(i,j,k) = temp_bin
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ELSE
+                   found = .FALSE.
+                ENDIF
+
+             CASE ( 's_BC_tire' )
+                IF ( index_bc > 0 )  THEN
+                   DO  i = nxl, nxr
+                      DO  j = nys, nyn
+                         DO  k = nzb_do, nzt_do
+                            temp_bin = 0.0_wp
+                            DO  ib = 1, nbins_aerosol
+                               ic = ( index_bc-1 ) * nbins_aerosol + ib
+                               temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
                             ENDDO
                             local_pf(i,j,k) = temp_bin
                          ENDDO
@@ -16154,6 +18764,24 @@ CASE ( 'LDSA_tra' )
                    found = .FALSE.
                 ENDIF
 
+             CASE ( 's_DU_tire' )
+                IF ( index_du > 0 )  THEN
+                   DO  i = nxl, nxr
+                      DO  j = nys, nyn
+                         DO  k = nzb_do, nzt_do
+                            temp_bin = 0.0_wp
+                            DO  ib = 1, nbins_aerosol
+                               ic = ( index_du-1 ) * nbins_aerosol + ib
+                               temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                            ENDDO
+                            local_pf(i,j,k) = temp_bin
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ELSE
+                   found = .FALSE.
+                ENDIF
+
              CASE ( 's_SS_tra' )
                 IF ( index_ss > 0 )  THEN
                    DO  i = nxl, nxr
@@ -16163,6 +18791,24 @@ CASE ( 'LDSA_tra' )
                             DO  ib = 1, nbins_aerosol
                                ic = ( index_ss-1 ) * nbins_aerosol + ib
                                temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                            ENDDO
+                            local_pf(i,j,k) = temp_bin
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ELSE
+                   found = .FALSE.
+                ENDIF
+
+             CASE ( 's_SS_tire' )
+                IF ( index_ss > 0 )  THEN
+                   DO  i = nxl, nxr
+                      DO  j = nys, nyn
+                         DO  k = nzb_do, nzt_do
+                            temp_bin = 0.0_wp
+                            DO  ib = 1, nbins_aerosol
+                               ic = ( index_ss-1 ) * nbins_aerosol + ib
+                               temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
                             ENDDO
                             local_pf(i,j,k) = temp_bin
                          ENDDO
@@ -16190,6 +18836,24 @@ CASE ( 'LDSA_tra' )
                    found = .FALSE.
                 ENDIF
 
+             CASE ( 's_NO_tire' )
+                IF ( index_no > 0 )  THEN
+                   DO  i = nxl, nxr
+                      DO  j = nys, nyn
+                         DO  k = nzb_do, nzt_do
+                            temp_bin = 0.0_wp
+                            DO  ib = 1, nbins_aerosol
+                               ic = ( index_no-1 ) * nbins_aerosol + ib
+                               temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                            ENDDO
+                            local_pf(i,j,k) = temp_bin
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ELSE
+                   found = .FALSE.
+                ENDIF
+
              CASE ( 's_NH_tra' )
                 IF ( index_nh > 0 )  THEN
                    DO  i = nxl, nxr
@@ -16208,7 +18872,28 @@ CASE ( 'LDSA_tra' )
                    found = .FALSE.
                 ENDIF
 
-             CASE ( 's_PB_tra', 's_HG_tra', 's_NI_tra', 's_CD_tra', 's_AS_tra' )
+             CASE ( 's_NH_tire' )
+                IF ( index_nh > 0 )  THEN
+                   DO  i = nxl, nxr
+                      DO  j = nys, nyn
+                         DO  k = nzb_do, nzt_do
+                            temp_bin = 0.0_wp
+                            DO  ib = 1, nbins_aerosol
+                               ic = ( index_nh-1 ) * nbins_aerosol + ib
+                               temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                            ENDDO
+                            local_pf(i,j,k) = temp_bin
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ELSE
+                   found = .FALSE.
+                ENDIF
+
+             CASE ( 's_PB_tra', 's_HG_tra', 's_NI_tra', 's_CD_tra', 's_AS_tra',                     &
+                    's_PB_tire', 's_HG_tire', 's_NI_tire', 's_CD_tire',             &
+                    's_AS_tire' )
+                l_tag_tra = ( INDEX( variable, '_tra' ) > 0 )
                 found_index = -1
                 IF ( variable(7:10) == 's_PB' .AND. index_pb > 0 )  found_index = index_pb
                 IF ( variable(7:10) == 's_HG' .AND. index_hg > 0 )  found_index = index_hg
@@ -16222,7 +18907,11 @@ CASE ( 'LDSA_tra' )
                             temp_bin = 0.0_wp
                             DO  ib = 1, nbins_aerosol
                                ic = ( found_index-1 ) * nbins_aerosol + ib
-                               temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               IF ( l_tag_tra )  THEN
+                                  temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                               ELSE
+                                  temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                               ENDIF
                             ENDDO
                             local_pf(i,j,k) = temp_bin
                          ENDDO
@@ -16264,7 +18953,7 @@ CASE ( 'LDSA_tra' )
 
     CHARACTER(LEN=5) ::  grid      !< flag to distinquish between staggered grid
     CHARACTER(LEN=*) ::  variable  !<
-    CHARACTER(LEN=10) ::  vari     !< trimmed format of variable
+    CHARACTER(LEN=25) ::  vari     !< trimmed format of variable (tag suffix removed)
 
     INTEGER(iwp) ::  av             !<
     INTEGER(iwp) ::  char_to_int    !< for converting character to integer
@@ -16282,10 +18971,12 @@ CASE ( 'LDSA_tra' )
 
     LOGICAL ::  found      !<
     LOGICAL ::  resorted   !<
+    LOGICAL ::  l_tag_tra  !< .TRUE. for the traffic tag, .FALSE. for the non-tailpipe tag
 
     REAL(wp) ::  df        !< For calculating LDSA: fraction of particles depositing in the alveolar
                            !< (or tracheobronchial) region of the lung. Depends on the particle size
     REAL(wp) ::  mean_d    !< Particle diameter in micrometres
+    REAL(wp) ::  pm_rad    !< upper dry-radius limit of the requested PM fraction (m)
     REAL(wp) ::  temp_bin  !< temporary array for calculating output variables
 
     REAL(wp), DIMENSION(mask_size_l(mid,1),mask_size_l(mid,2),mask_size_l(mid,3)) ::  local_pf   !<
@@ -16303,7 +18994,9 @@ CASE ( 'LDSA_tra' )
     temp_bin   = 0.0_wp
 
     IF ( variable(7:11) == 'N_bin' )  THEN
-       IF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
+       IF ( variable(LEN_TRIM(variable)-4:) == '_tire' )  THEN
+          READ( variable(12:LEN_TRIM(variable)-5),* ) char_to_int
+       ELSEIF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
           READ( variable(12:LEN_TRIM(variable)-4),* ) char_to_int
        ELSE
           READ( variable(12:),* ) char_to_int
@@ -16315,7 +19008,10 @@ CASE ( 'LDSA_tra' )
                 DO  i = 1, mask_size_l(mid,1)
                    DO  j = 1, mask_size_l(mid,2)
                       DO  k = 1, mask_size_l(mid,3)
-                         IF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
+                         IF ( variable(LEN_TRIM(variable)-4:) == '_tire' )  THEN
+                            local_pf(i,j,k) = aerosol_number_tire(ib)%conc( mask_k(mid,k), mask_j(mid,j), &
+                                                                               mask_i(mid,i) )
+                         ELSEIF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
                             local_pf(i,j,k) = aerosol_number_tra(ib)%conc( mask_k(mid,k), mask_j(mid,j),  &
                                                                        mask_i(mid,i) )
                          ELSE
@@ -16338,7 +19034,9 @@ CASE ( 'LDSA_tra' )
 !
 !--                      Set value if not in building.
                          IF ( .NOT. BTEST( topo_flags(kk,jm,im), 6 ) )  THEN
-                            IF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
+                            IF ( variable(LEN_TRIM(variable)-4:) == '_tire' )  THEN
+                               local_pf(i,j,k) = aerosol_number_tire(ib)%conc(kk,jm,im)
+                            ELSEIF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
                                local_pf(i,j,k) = aerosol_number_tra(ib)%conc(kk,jm,im)
                             ELSE
                                local_pf(i,j,k) = aerosol_number(ib)%conc(kk,jm,im)
@@ -16350,7 +19048,9 @@ CASE ( 'LDSA_tra' )
              ENDIF
              resorted = .TRUE.
           ELSE
-             IF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
+             IF ( variable(LEN_TRIM(variable)-4:) == '_tire' )  THEN
+                temp_array = nbins_av_tire(:,:,:,ib)
+             ELSEIF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
                 temp_array = nbins_av_tra(:,:,:,ib)
              ELSE
                 temp_array = nbins_av(:,:,:,ib)
@@ -16360,7 +19060,9 @@ CASE ( 'LDSA_tra' )
        ENDIF
 
     ELSEIF ( variable(7:11) == 'm_bin' )  THEN
-       IF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
+       IF ( variable(LEN_TRIM(variable)-4:) == '_tire' )  THEN
+          READ( variable(12:LEN_TRIM(variable)-5),* ) char_to_int
+       ELSEIF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
           READ( variable(12:LEN_TRIM(variable)-4),* ) char_to_int
        ELSE
           READ( variable(12:),* ) char_to_int
@@ -16374,7 +19076,9 @@ CASE ( 'LDSA_tra' )
                    DO  k = nzb, nz_do3d
                       temp_bin = 0.0_wp
                       DO  ic = ib, ncomponents_mass * nbins_aerosol, nbins_aerosol
-                         IF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
+                         IF ( variable(LEN_TRIM(variable)-4:) == '_tire' )  THEN
+                            temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                         ELSEIF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
                             temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
                          ELSE
                             temp_bin = temp_bin + aerosol_mass(ic)%conc(k,j,i)
@@ -16413,7 +19117,9 @@ CASE ( 'LDSA_tra' )
              ENDIF
              resorted = .TRUE.
           ELSE
-             IF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
+             IF ( variable(LEN_TRIM(variable)-4:) == '_tire' )  THEN
+                temp_array = mbins_av_tire(:,:,:,ib)
+             ELSEIF ( variable(LEN_TRIM(variable)-3:) == '_tra' )  THEN
                 temp_array = mbins_av_tra(:,:,:,ib)
              ELSE
                 temp_array = mbins_av(:,:,:,ib)
@@ -16951,19 +19657,91 @@ CASE ( 'LDSA_tra' )
                 to_be_resorted => ldsa_av_tra
              ENDIF
 
-          CASE ( 'PM0.1_tra', 'PM2.5_tra', 'PM10_tra' )
-             vari = TRIM( variable(7:) )
+          CASE ( 'LDSA_tire' )
              IF ( av == 0 )  THEN
                 DO  i = nxl, nxr
                    DO  j = nys, nyn
                       DO  k = nzb, nz_do3d
                          temp_bin = 0.0_wp
                          DO  ib = 1, nbins_aerosol
-                            IF ( ( vari == 'PM0.1_tra' .AND. 2.0_wp * ra_dry(k,j,i,ib) <= 0.1E-6_wp ) .OR. &
-                                 ( vari == 'PM2.5_tra' .AND. 2.0_wp * ra_dry(k,j,i,ib) <= 2.5E-6_wp ) .OR. &
-                                 ( vari == 'PM10_tra'  .AND. 2.0_wp * ra_dry(k,j,i,ib) <= 10.0E-6_wp ) )  THEN
+!
+!--                         Diameter in micrometres
+                            mean_d = 1.0E+6_wp * ra_dry(k,j,i,ib) * 2.0_wp
+!
+!--                         Deposition factor: alveolar
+                            df = ( 0.01555_wp / mean_d ) * ( EXP( -0.416_wp * ( LOG( mean_d ) +    &
+                                   2.84_wp )**2 ) + 19.11_wp * EXP( -0.482_wp * ( LOG( mean_d ) -  &
+                                   1.362_wp )**2 ) )
+!
+!--                         Lung-deposited surface area LDSA (units mum2/cm3)
+                            temp_bin = temp_bin + pi * mean_d**2 * df * 1.0E-6_wp *                &
+                                       aerosol_number_tire(ib)%conc(k,j,i)
+                         ENDDO
+                         tend(k,j,i) = temp_bin
+                      ENDDO
+                   ENDDO
+                ENDDO
+                IF ( .NOT. mask_surface(mid) )  THEN
+                   DO  i = 1, mask_size_l(mid,1)
+                      DO  j = 1, mask_size_l(mid,2)
+                         DO  k = 1, mask_size_l(mid,3)
+                            local_pf(i,j,k) = tend( mask_k(mid,k),  mask_j(mid,j), mask_i(mid,i) )
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ELSE
+                   DO  i = 1, mask_size_l(mid,1)
+                      DO  j = 1, mask_size_l(mid,2)
+!
+!--                      Get k index of the lowest non-terrain grid point
+                         im = mask_i(mid,i)
+                         jm = mask_j(mid,j)
+                         ktt = MINLOC( MERGE( 1, 0, BTEST( topo_flags(:,jm,im), 5 ) ),             &
+                                       DIM = 1 ) - 1
+                         DO  k = 1, mask_size_l(mid,3)
+                            kk = MIN( ktt + mask_k(mid,k) - 1, nzt+1 )
+!
+!--                         Set value if not in building.
+                            IF ( .NOT. BTEST( topo_flags(kk,jm,im), 6 ) )  THEN
+                               local_pf(i,j,k) = tend(kk,jm,im)
+                            ENDIF
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                ENDIF
+                resorted = .TRUE.
+             ELSE
+                IF ( .NOT. ALLOCATED( ldsa_av_tire ) )  THEN
+                   ALLOCATE( ldsa_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                   ldsa_av_tire = 0.0_wp
+                ENDIF
+                to_be_resorted => ldsa_av_tire
+             ENDIF
+
+          CASE ( 'PM0.1_tra', 'PM2.5_tra', 'PM10_tra', 'PM0.1_tire', 'PM2.5_tire',            &
+                 'PM10_tire' )
+             l_tag_tra = ( INDEX( variable, '_tra' ) > 0 )
+             vari      = TRIM( variable(7:) )
+             IF ( INDEX( vari, '_tire' ) > 0 )  vari = vari(1:INDEX( vari, '_tire' )-1)
+             IF ( l_tag_tra )  vari = vari(1:INDEX( vari, '_tra' )-1)
+!
+!--          Upper dry-radius limit of the requested PM fraction
+             pm_rad = 10.0E-6_wp
+             IF ( vari == 'PM0.1' )  pm_rad = 0.1E-6_wp
+             IF ( vari == 'PM2.5' )  pm_rad = 2.5E-6_wp
+             IF ( av == 0 )  THEN
+                DO  i = nxl, nxr
+                   DO  j = nys, nyn
+                      DO  k = nzb, nz_do3d
+                         temp_bin = 0.0_wp
+                         DO  ib = 1, nbins_aerosol
+                            IF ( 2.0_wp * ra_dry(k,j,i,ib) <= pm_rad )  THEN
                                DO  ic = ib, nbins_aerosol * ncc, nbins_aerosol
-                                  temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                                  IF ( l_tag_tra )  THEN
+                                     temp_bin = temp_bin + aerosol_mass_tra(ic)%conc(k,j,i)
+                                  ELSE
+                                     temp_bin = temp_bin + aerosol_mass_tire(ic)%conc(k,j,i)
+                                  ENDIF
                                ENDDO
                             ENDIF
                          ENDDO
@@ -17001,26 +19779,65 @@ CASE ( 'LDSA_tra' )
                 ENDIF
                 resorted = .TRUE.
              ELSE
-                IF ( .NOT. ALLOCATED( pm01_av_tra ) )  THEN
-                   ALLOCATE( pm01_av_tra(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
-                   pm01_av_tra = 0.0_wp
+                IF ( l_tag_tra )  THEN
+                   IF ( vari == 'PM0.1' )  THEN
+                      IF ( .NOT. ALLOCATED( pm01_av_tra ) )  THEN
+                         ALLOCATE( pm01_av_tra(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                         pm01_av_tra = 0.0_wp
+                      ENDIF
+                      to_be_resorted => pm01_av_tra
+                   ELSEIF ( vari == 'PM2.5' )  THEN
+                      IF ( .NOT. ALLOCATED( pm25_av_tra ) )  THEN
+                         ALLOCATE( pm25_av_tra(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                         pm25_av_tra = 0.0_wp
+                      ENDIF
+                      to_be_resorted => pm25_av_tra
+                   ELSE
+                      IF ( .NOT. ALLOCATED( pm10_av_tra ) )  THEN
+                         ALLOCATE( pm10_av_tra(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                         pm10_av_tra = 0.0_wp
+                      ENDIF
+                      to_be_resorted => pm10_av_tra
+                   ENDIF
+                ELSE
+                   IF ( vari == 'PM0.1' )  THEN
+                      IF ( .NOT. ALLOCATED( pm01_av_tire ) )  THEN
+                         ALLOCATE( pm01_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                         pm01_av_tire = 0.0_wp
+                      ENDIF
+                      to_be_resorted => pm01_av_tire
+                   ELSEIF ( vari == 'PM2.5' )  THEN
+                      IF ( .NOT. ALLOCATED( pm25_av_tire ) )  THEN
+                         ALLOCATE( pm25_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                         pm25_av_tire = 0.0_wp
+                      ENDIF
+                      to_be_resorted => pm25_av_tire
+                   ELSE
+                      IF ( .NOT. ALLOCATED( pm10_av_tire ) )  THEN
+                         ALLOCATE( pm10_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                         pm10_av_tire = 0.0_wp
+                      ENDIF
+                      to_be_resorted => pm10_av_tire
+                   ENDIF
                 ENDIF
-                to_be_resorted => pm01_av_tra
              ENDIF
 
-          CASE ( 'N_UFP_tra', 'Ntot_tra' )
-             vari = TRIM( variable(7:) )
+          CASE ( 'N_UFP_tra', 'Ntot_tra', 'N_UFP_tire', 'Ntot_tire' )
+             l_tag_tra = ( INDEX( variable, '_tra' ) > 0 )
+             vari      = TRIM( variable(7:) )
+             IF ( INDEX( vari, '_tire' ) > 0 )  vari = vari(1:INDEX( vari, '_tire' )-1)
+             IF ( l_tag_tra )  vari = vari(1:INDEX( vari, '_tra' )-1)
              IF ( av == 0 )  THEN
                 DO  i = nxl, nxr
                    DO  j = nys, nyn
                       DO  k = nzb, nz_do3d
                          temp_bin = 0.0_wp
                          DO  ib = 1, nbins_aerosol
-                            IF ( vari == 'Ntot_tra' )  THEN
+                            IF ( vari == 'N_UFP'  .AND. 2.0_wp * ra_dry(k,j,i,ib) > 0.1E-6_wp )  CYCLE
+                            IF ( l_tag_tra )  THEN
                                temp_bin = temp_bin + aerosol_number_tra(ib)%conc(k,j,i)
-                            ELSEIF ( vari == 'N_UFP_tra' .AND.                                     &
-                                     2.0_wp * ra_dry(k,j,i,ib) <= 0.1E-6_wp )  THEN
-                               temp_bin = temp_bin + aerosol_number_tra(ib)%conc(k,j,i)
+                            ELSE
+                               temp_bin = temp_bin + aerosol_number_tire(ib)%conc(k,j,i)
                             ENDIF
                          ENDDO
                          tend(k,j,i) = temp_bin
@@ -17057,18 +19874,44 @@ CASE ( 'LDSA_tra' )
                 ENDIF
                 resorted = .TRUE.
              ELSE
-                IF ( .NOT. ALLOCATED( ntot_av_tra ) )  THEN
-                   ALLOCATE( ntot_av_tra(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
-                   ntot_av_tra = 0.0_wp
+                IF ( l_tag_tra )  THEN
+                   IF ( vari == 'N_UFP' )  THEN
+                      IF ( .NOT. ALLOCATED( nufp_av_tra ) )  THEN
+                         ALLOCATE( nufp_av_tra(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                         nufp_av_tra = 0.0_wp
+                      ENDIF
+                      to_be_resorted => nufp_av_tra
+                   ELSE
+                      IF ( .NOT. ALLOCATED( ntot_av_tra ) )  THEN
+                         ALLOCATE( ntot_av_tra(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                         ntot_av_tra = 0.0_wp
+                      ENDIF
+                      to_be_resorted => ntot_av_tra
+                   ENDIF
+                ELSE
+                   IF ( vari == 'N_UFP' )  THEN
+                      IF ( .NOT. ALLOCATED( nufp_av_tire ) )  THEN
+                         ALLOCATE( nufp_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                         nufp_av_tire = 0.0_wp
+                      ENDIF
+                      to_be_resorted => nufp_av_tire
+                   ELSE
+                      IF ( .NOT. ALLOCATED( ntot_av_tire ) )  THEN
+                         ALLOCATE( ntot_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg) )
+                         ntot_av_tire = 0.0_wp
+                      ENDIF
+                      to_be_resorted => ntot_av_tire
+                   ENDIF
                 ENDIF
-                to_be_resorted => ntot_av_tra
              ENDIF
 
           CASE ( 's_SO4_tra', 's_OC_tra', 's_BC_tra', 's_DU_tra', 's_SS_tra', &
                  's_NO_tra', 's_NH_tra',                                     &
                  's_PB_tra', 's_HG_tra', 's_NI_tra', 's_CD_tra', 's_AS_tra' )
-             IF ( is_used( prtcl, TRIM( variable(9:LEN_TRIM(variable)-4) ) ) )  THEN
-                found_index = get_index( prtcl, TRIM( variable(9:LEN_TRIM(variable)-4) ) )
+!
+!--          Strip the tag suffix ('_tra' or '_tire') using tag_length()
+             IF ( is_used( prtcl, TRIM( variable(9:LEN_TRIM(variable)-tag_length(variable)) ) ) )  THEN
+                found_index = get_index( prtcl, TRIM( variable(9:LEN_TRIM(variable)-tag_length(variable)) ) )
                 IF ( av == 0 )  THEN
                    DO  i = nxl, nxr
                       DO  j = nys, nyn
@@ -17120,6 +19963,64 @@ CASE ( 'LDSA_tra' )
                 ENDIF
              ENDIF
 
+          CASE ( 's_SO4_tire', 's_OC_tire', 's_BC_tire', 's_DU_tire', 's_SS_tire', &
+                 's_NO_tire', 's_NH_tire',                                     &
+                 's_PB_tire', 's_HG_tire', 's_NI_tire', 's_CD_tire', 's_AS_tire' )
+!
+!--          Strip the tag suffix ('_tra' or '_tire') using tag_length()
+             IF ( is_used( prtcl, TRIM( variable(9:LEN_TRIM(variable)-tag_length(variable)) ) ) )  THEN
+                found_index = get_index( prtcl, TRIM( variable(9:LEN_TRIM(variable)-tag_length(variable)) ) )
+                IF ( av == 0 )  THEN
+                   DO  i = nxl, nxr
+                      DO  j = nys, nyn
+                         DO  k = nzb, nz_do3d
+                            temp_bin = 0.0_wp
+                            DO  ic = ( found_index-1 ) * nbins_aerosol + 1, found_index * nbins_aerosol
+                               temp_bin = temp_bin + MAX( mclim, aerosol_mass_tire(ic)%conc(k,j,i) )
+                            ENDDO
+                            tend(k,j,i) = temp_bin
+                         ENDDO
+                      ENDDO
+                   ENDDO
+                   IF ( .NOT. mask_surface(mid) )  THEN
+                      DO  i = 1, mask_size_l(mid,1)
+                         DO  j = 1, mask_size_l(mid,2)
+                            DO  k = 1, mask_size_l(mid,3)
+                               local_pf(i,j,k) = tend( mask_k(mid,k), mask_j(mid,j), mask_i(mid,i) )
+                            ENDDO
+                         ENDDO
+                      ENDDO
+                   ELSE
+                      DO  i = 1, mask_size_l(mid,1)
+                         DO  j = 1, mask_size_l(mid,2)
+!
+!--                         Get k index of the lowest non-terrain grid point.
+                            im = mask_i(mid,i)
+                            jm = mask_j(mid,j)
+                            ktt = MINLOC( MERGE( 1, 0, BTEST( topo_flags(:,jm,im), 5 ) ),          &
+                                          DIM = 1 ) - 1
+                            DO  k = 1, mask_size_l(mid,3)
+                               kk = MIN( ktt + mask_k(mid,k) - 1, nzt+1 )
+!
+!--                            Set value if not in building.
+                               IF ( .NOT. BTEST( topo_flags(kk,jm,im), 6 ) )  THEN
+                                  local_pf(i,j,k) = tend(kk,jm,im)
+                               ENDIF
+                            ENDDO
+                         ENDDO
+                      ENDDO
+                   ENDIF
+                   resorted = .TRUE.
+                ELSE
+                   IF ( .NOT. ALLOCATED( s_mass_av_tire ) )  THEN
+                      ALLOCATE( s_mass_av_tire(nzb:nzt+1,nysg:nyng,nxlg:nxrg,maxspec) )
+                      s_mass_av_tire = 0.0_wp
+                   ENDIF
+                   temp_array = s_mass_av_tire(:,:,:,found_index)
+                   to_be_resorted => temp_array
+                ENDIF
+             ENDIF
+
           CASE DEFAULT
              found = .FALSE.
 
@@ -17127,6 +20028,14 @@ CASE ( 'LDSA_tra' )
     ENDIF
 
     IF ( found  .AND.  .NOT. resorted )  THEN
+!
+!--    Safety net: if no data pointer has been associated for this variable (e.g. a
+!--    name/tag combination not covered by any CASE), report it as not found instead
+!--    of dereferencing a disassociated pointer.
+       IF ( .NOT. ASSOCIATED( to_be_resorted ) )  THEN
+          found = .FALSE.
+          RETURN
+       ENDIF
        IF ( .NOT. mask_surface(mid) )  THEN
 !
 !--       Default masked output
@@ -17596,6 +20505,18 @@ CASE ( 'LDSA_tra' )
           aerosol_mass_tra(icc)%init(:) = mclim
        ENDDO
     ENDDO
+    ENDIF
+!
+!-- Same for the non-tailpipe (road-dust) tag: the offline driver file carries no
+!-- road-dust emission information, so the tag boundary value is pure background.
+    IF ( is_tire )  THEN
+       DO  ib = 1, nbins_aerosol
+          aerosol_number_tire(ib)%init(:) = nclim
+          DO  ic = 1, ncomponents_mass
+             icc = ( ic-1 ) * nbins_aerosol + ib
+             aerosol_mass_tire(icc)%init(:) = mclim
+          ENDDO
+       ENDDO
     ENDIF
     IF ( .NOT. salsa_gases_from_chem )  THEN
        DO  ig = 1, ngases_salsa
@@ -18707,5 +21628,84 @@ CASE ( 'LDSA_tra' )
     END SUBROUTINE set_nest_mass
 
  END SUBROUTINE nesting_offl_aero_mass
+
+
+!--------------------------------------------------------------------------------------------------!
+! Description:
+! ------------
+!> Return the length of a trailing tag suffix of a SALSA output variable name:
+!> 4 for '_tra', 5 for '_tire', and 0 if the name is not tagged.
+!> All tag stripping must use this function so that the code stays correct
+!> independently of the tag name and its length.
+!--------------------------------------------------------------------------------------------------!
+ FUNCTION tag_length( name ) RESULT( tlen )
+
+    IMPLICIT NONE
+
+    CHARACTER(LEN=*), INTENT(IN) ::  name  !< name to be examined
+    INTEGER                      ::  n     !< trimmed length of name
+    INTEGER                      ::  tlen  !< length of trailing tag (0, 4 or 5)
+
+    tlen = 0
+    n    = LEN_TRIM( name )
+    IF ( n >= 4 )  THEN
+       IF ( name(n-3:n) == '_tra'  )  tlen = 4
+    ENDIF
+    IF ( n >= 5 )  THEN
+       IF ( name(n-4:n) == '_tire' )  tlen = 5
+    ENDIF
+
+ END FUNCTION tag_length
+
+
+!--------------------------------------------------------------------------------------------------!
+!> Case-insensitive test whether string 'name' contains the substring 'key'.
+!> 'key' must be given in lower case.
+!--------------------------------------------------------------------------------------------------!
+ LOGICAL FUNCTION string_has( name, key ) RESULT( hit )
+
+    CHARACTER(LEN=*), INTENT(IN) ::  name  !< string to be searched
+    CHARACTER(LEN=*), INTENT(IN) ::  key   !< lower-case search key
+
+    CHARACTER(LEN=LEN(name))     ::  low   !< lower-case copy of name
+    INTEGER(iwp)                 ::  i     !< loop index
+
+    low = name
+    DO  i = 1, LEN( low )
+       IF ( low(i:i) >= 'A'  .AND.  low(i:i) <= 'Z' )  low(i:i) = ACHAR( IACHAR( low(i:i) ) + 32 )
+    ENDDO
+    hit = ( INDEX( low, key ) > 0 )
+
+ END FUNCTION string_has
+
+
+!--------------------------------------------------------------------------------------------------!
+!> Return .TRUE. if emission category 'in' is the first category that is not a traffic category.
+!> This is the fall-back used to attribute an emission category to the non-tailpipe
+!> (tire-wear / road-dust) tag when the category names in the emission file cannot be matched.
+!--------------------------------------------------------------------------------------------------!
+ LOGICAL FUNCTION is_first_nontraffic( cat_name, ncat, in ) RESULT( hit )
+
+    CHARACTER(LEN=25), DIMENSION(:), ALLOCATABLE, INTENT(IN) ::  cat_name  !< emission category names
+    INTEGER(iwp), INTENT(IN) ::  ncat  !< number of emission categories
+    INTEGER(iwp), INTENT(IN) ::  in    !< category index to be tested
+
+    INTEGER(iwp) ::  first_non_traffic  !< first category not attributed to traffic
+    INTEGER(iwp) ::  j                  !< loop index
+
+    hit = .FALSE.
+    IF ( .NOT. ALLOCATED( cat_name ) )  RETURN
+
+    first_non_traffic = 0
+    DO  j = 1, MIN( ncat, SIZE( cat_name ) )
+       IF ( .NOT. string_has( cat_name(j), 'traffic' ) )  THEN
+          first_non_traffic = j
+          EXIT
+       ENDIF
+    ENDDO
+    IF ( in == first_non_traffic )  hit = .TRUE.
+
+ END FUNCTION is_first_nontraffic
+
 
  END MODULE salsa_mod

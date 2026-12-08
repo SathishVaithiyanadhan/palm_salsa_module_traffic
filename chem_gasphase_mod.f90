@@ -129,29 +129,29 @@ MODULE chem_gasphase_mod
 
 
 ! NSPEC - Number of chemical species
-  INTEGER, PARAMETER :: nspec = 34 
+  INTEGER, PARAMETER :: nspec = 51 
 ! NVAR - Number of Variable species
-  INTEGER, PARAMETER :: nvar = 33 
+  INTEGER, PARAMETER :: nvar = 50 
 ! NVARACT - Number of Active species
-  INTEGER, PARAMETER :: nvaract = 27 
+  INTEGER, PARAMETER :: nvaract = 41 
 ! NFIX - Number of Fixed species
   INTEGER, PARAMETER :: nfix = 1 
 ! NREACT - Number of reactions
-  INTEGER, PARAMETER :: nreact = 33 
+  INTEGER, PARAMETER :: nreact = 53 
 ! NVARST - Starting of variables in conc. vect.
   INTEGER, PARAMETER :: nvarst = 1 
 ! NFIXST - Starting of fixed in conc. vect.
-  INTEGER, PARAMETER :: nfixst = 34 
+  INTEGER, PARAMETER :: nfixst = 51 
 ! NONZERO - Number of nonzero entries in Jacobian
-  INTEGER, PARAMETER :: nonzero = 106 
+  INTEGER, PARAMETER :: nonzero = 160 
 ! LU_NONZERO - Number of nonzero entries in LU factoriz. of Jacobian
-  INTEGER, PARAMETER :: lu_nonzero = 109 
+  INTEGER, PARAMETER :: lu_nonzero = 164 
 ! CNVAR - (NVAR+1) Number of elements in compressed row format
-  INTEGER, PARAMETER :: cnvar = 34 
+  INTEGER, PARAMETER :: cnvar = 51 
 ! CNEQN - (NREACT+1) Number stoicm elements in compressed col format
-  INTEGER, PARAMETER :: cneqn = 34 
+  INTEGER, PARAMETER :: cneqn = 54 
 ! NHESS - Length of Sparse Hessian
-  INTEGER, PARAMETER :: nhess = 49 
+  INTEGER, PARAMETER :: nhess = 73 
 ! NMASS - Number of atoms to check mass balance
   INTEGER, PARAMETER :: nmass = 1 
 
@@ -165,37 +165,54 @@ MODULE chem_gasphase_mod
   INTEGER, PARAMETER, PUBLIC :: ind_ho2_tra = 5 
   INTEGER, PARAMETER, PUBLIC :: ind_nh3_tra = 6 
   INTEGER, PARAMETER, PUBLIC :: ind_ocnv_tra = 7 
-  INTEGER, PARAMETER, PUBLIC :: ind_pm10 = 8 
-  INTEGER, PARAMETER, PUBLIC :: ind_pm25 = 9 
-  INTEGER, PARAMETER, PUBLIC :: ind_pm10_tra = 10 
-  INTEGER, PARAMETER, PUBLIC :: ind_pm25_tra = 11 
-  INTEGER, PARAMETER, PUBLIC :: ind_hno3 = 12 
-  INTEGER, PARAMETER, PUBLIC :: ind_h2so4 = 13 
-  INTEGER, PARAMETER, PUBLIC :: ind_ocsv = 14 
-  INTEGER, PARAMETER, PUBLIC :: ind_hno3_tra = 15 
-  INTEGER, PARAMETER, PUBLIC :: ind_h2so4_tra = 16 
-  INTEGER, PARAMETER, PUBLIC :: ind_so2_tra = 17 
-  INTEGER, PARAMETER, PUBLIC :: ind_ocsv_tra = 18 
-  INTEGER, PARAMETER, PUBLIC :: ind_rcho_tra = 19 
-  INTEGER, PARAMETER, PUBLIC :: ind_ro2_tra = 20 
-  INTEGER, PARAMETER, PUBLIC :: ind_rh_tra = 21 
-  INTEGER, PARAMETER, PUBLIC :: ind_rh = 22 
-  INTEGER, PARAMETER, PUBLIC :: ind_so2 = 23 
-  INTEGER, PARAMETER, PUBLIC :: ind_rcho = 24 
-  INTEGER, PARAMETER, PUBLIC :: ind_no2_tra = 25 
-  INTEGER, PARAMETER, PUBLIC :: ind_no2_x_tra = 26 
-  INTEGER, PARAMETER, PUBLIC :: ind_no_tra = 27 
-  INTEGER, PARAMETER, PUBLIC :: ind_o3 = 28 
-  INTEGER, PARAMETER, PUBLIC :: ind_ro2 = 29 
-  INTEGER, PARAMETER, PUBLIC :: ind_no2 = 30 
-  INTEGER, PARAMETER, PUBLIC :: ind_oh = 31 
-  INTEGER, PARAMETER, PUBLIC :: ind_no = 32 
-  INTEGER, PARAMETER, PUBLIC :: ind_ho2 = 33 
+  INTEGER, PARAMETER, PUBLIC :: ind_oh_tire = 8 
+  INTEGER, PARAMETER, PUBLIC :: ind_o3_tire = 9 
+  INTEGER, PARAMETER, PUBLIC :: ind_ho2_tire = 10 
+  INTEGER, PARAMETER, PUBLIC :: ind_nh3_tire = 11 
+  INTEGER, PARAMETER, PUBLIC :: ind_ocnv_tire = 12 
+  INTEGER, PARAMETER, PUBLIC :: ind_pm10_tire = 13 
+  INTEGER, PARAMETER, PUBLIC :: ind_pm25_tire = 14 
+  INTEGER, PARAMETER, PUBLIC :: ind_pm10 = 15 
+  INTEGER, PARAMETER, PUBLIC :: ind_pm25 = 16 
+  INTEGER, PARAMETER, PUBLIC :: ind_pm10_tra = 17 
+  INTEGER, PARAMETER, PUBLIC :: ind_pm25_tra = 18 
+  INTEGER, PARAMETER, PUBLIC :: ind_hno3 = 19 
+  INTEGER, PARAMETER, PUBLIC :: ind_h2so4 = 20 
+  INTEGER, PARAMETER, PUBLIC :: ind_ocsv = 21 
+  INTEGER, PARAMETER, PUBLIC :: ind_hno3_tra = 22 
+  INTEGER, PARAMETER, PUBLIC :: ind_h2so4_tra = 23 
+  INTEGER, PARAMETER, PUBLIC :: ind_so2_tra = 24 
+  INTEGER, PARAMETER, PUBLIC :: ind_ocsv_tra = 25 
+  INTEGER, PARAMETER, PUBLIC :: ind_rcho_tra = 26 
+  INTEGER, PARAMETER, PUBLIC :: ind_ro2_tra = 27 
+  INTEGER, PARAMETER, PUBLIC :: ind_rh_tra = 28 
+  INTEGER, PARAMETER, PUBLIC :: ind_hno3_tire = 29 
+  INTEGER, PARAMETER, PUBLIC :: ind_h2so4_tire = 30 
+  INTEGER, PARAMETER, PUBLIC :: ind_so2_tire = 31 
+  INTEGER, PARAMETER, PUBLIC :: ind_ocsv_tire = 32 
+  INTEGER, PARAMETER, PUBLIC :: ind_rcho_tire = 33 
+  INTEGER, PARAMETER, PUBLIC :: ind_ro2_tire = 34 
+  INTEGER, PARAMETER, PUBLIC :: ind_rh_tire = 35 
+  INTEGER, PARAMETER, PUBLIC :: ind_so2 = 36 
+  INTEGER, PARAMETER, PUBLIC :: ind_rh = 37 
+  INTEGER, PARAMETER, PUBLIC :: ind_no2_x_tra = 38 
+  INTEGER, PARAMETER, PUBLIC :: ind_rcho = 39 
+  INTEGER, PARAMETER, PUBLIC :: ind_no2_x_tire = 40 
+  INTEGER, PARAMETER, PUBLIC :: ind_no2_tire = 41 
+  INTEGER, PARAMETER, PUBLIC :: ind_no_tire = 42 
+  INTEGER, PARAMETER, PUBLIC :: ind_no2_tra = 43 
+  INTEGER, PARAMETER, PUBLIC :: ind_no_tra = 44 
+  INTEGER, PARAMETER, PUBLIC :: ind_o3 = 45 
+  INTEGER, PARAMETER, PUBLIC :: ind_ro2 = 46 
+  INTEGER, PARAMETER, PUBLIC :: ind_ho2 = 47 
+  INTEGER, PARAMETER, PUBLIC :: ind_no2 = 48 
+  INTEGER, PARAMETER, PUBLIC :: ind_oh = 49 
+  INTEGER, PARAMETER, PUBLIC :: ind_no = 50 
 
 ! Index declaration for fixed species in C
 !   C(ind_spc)
 
-  INTEGER, PARAMETER, PUBLIC :: ind_h2o = 34 
+  INTEGER, PARAMETER, PUBLIC :: ind_h2o = 51 
 
 ! Index declaration for fixed species in FIX
 !    FIX(indf_spc) = C(ind_spc) = C(NVAR+indf_spc)
@@ -203,10 +220,10 @@ MODULE chem_gasphase_mod
   INTEGER, PARAMETER :: indf_h2o = 1 
 
 ! NJVRP - Length of sparse Jacobian JVRP
-  INTEGER, PARAMETER :: njvrp = 53 
+  INTEGER, PARAMETER :: njvrp = 86 
 
 ! NSTOICM - Length of Sparse Stoichiometric Matrix
-  INTEGER, PARAMETER :: nstoicm = 61 
+  INTEGER, PARAMETER :: nstoicm = 92 
 
 
 ! ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -300,39 +317,51 @@ MODULE chem_gasphase_mod
 ! Sparse Jacobian Data
 
 
-  INTEGER, PARAMETER, DIMENSION(109):: lu_irow =  (/ &
+  INTEGER, PARAMETER, DIMENSION(164):: lu_irow =  (/ &
        1, 2, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, &
-       5, 5, 5, 5, 5, 6, 7, 8, 9, 10, 11, 12, &
-      12, 12, 13, 13, 13, 14, 14, 14, 15, 15, 15, 16, &
-      16, 16, 17, 17, 18, 18, 18, 19, 19, 19, 19, 20, &
-      20, 20, 20, 21, 21, 22, 22, 23, 23, 24, 24, 24, &
-      24, 25, 25, 25, 25, 26, 26, 26, 26, 27, 27, 27, &
-      27, 27, 27, 27, 28, 28, 28, 29, 29, 29, 29, 30, &
-      30, 30, 30, 30, 30, 31, 31, 31, 31, 31, 31, 31, &
-      31, 31, 32, 32, 32, 32, 32, 32, 33, 33, 33, 33, &
-      33 /) 
+       5, 5, 5, 5, 5, 6, 7, 8, 8, 8, 8, 8, &
+       8, 8, 9, 9, 9, 10, 10, 10, 10, 10, 11, 12, &
+      13, 14, 15, 16, 17, 18, 19, 19, 19, 20, 20, 20, &
+      21, 21, 21, 22, 22, 22, 23, 23, 23, 24, 24, 25, &
+      25, 25, 26, 26, 26, 26, 27, 27, 27, 27, 28, 28, &
+      29, 29, 29, 30, 30, 30, 31, 31, 32, 32, 32, 33, &
+      33, 33, 33, 34, 34, 34, 34, 35, 35, 36, 36, 37, &
+      37, 38, 38, 38, 38, 39, 39, 39, 39, 40, 40, 40, &
+      40, 41, 41, 41, 41, 42, 42, 42, 42, 42, 42, 42, &
+      43, 43, 43, 43, 44, 44, 44, 44, 44, 44, 44, 45, &
+      45, 45, 46, 46, 46, 46, 47, 47, 47, 47, 47, 48, &
+      48, 48, 48, 48, 48, 49, 49, 49, 49, 49, 49, 49, &
+      49, 49, 50, 50, 50, 50, 50, 50 /) 
 
-  INTEGER, PARAMETER, DIMENSION(109):: lu_icol =  (/ &
-       1, 2, 3, 4, 5, 22, 23, 30, 32, 4, 26, 32, &
-       5, 17, 20, 31, 32, 6, 7, 8, 9, 10, 11, 12, &
-      30, 31, 13, 23, 31, 14, 24, 31, 15, 25, 31, 16, &
-      17, 31, 17, 31, 18, 19, 31, 19, 20, 31, 32, 20, &
-      21, 31, 32, 21, 31, 22, 31, 23, 31, 24, 29, 31, &
-      32, 25, 27, 28, 31, 26, 27, 29, 33, 25, 26, 27, &
-      28, 29, 31, 33, 28, 30, 32, 22, 29, 31, 32, 28, &
-      29, 30, 31, 32, 33, 22, 23, 24, 28, 29, 30, 31, &
-      32, 33, 28, 29, 30, 31, 32, 33, 23, 29, 31, 32, &
-      33 /) 
+  INTEGER, PARAMETER, DIMENSION(164):: lu_icol =  (/ &
+       1, 2, 3, 4, 5, 36, 37, 48, 50, 4, 38, 50, &
+       5, 24, 27, 49, 50, 6, 7, 8, 9, 10, 36, 37, &
+      48, 50, 9, 40, 50, 10, 31, 34, 49, 50, 11, 12, &
+      13, 14, 15, 16, 17, 18, 19, 48, 49, 20, 36, 49, &
+      21, 39, 49, 22, 43, 49, 23, 24, 49, 24, 49, 25, &
+      26, 49, 26, 27, 49, 50, 27, 28, 49, 50, 28, 49, &
+      29, 41, 49, 30, 31, 49, 31, 49, 32, 33, 49, 33, &
+      34, 49, 50, 34, 35, 49, 50, 35, 49, 36, 49, 37, &
+      49, 38, 44, 46, 47, 39, 46, 49, 50, 40, 42, 46, &
+      47, 41, 42, 45, 49, 40, 41, 42, 45, 46, 47, 49, &
+      43, 44, 45, 49, 38, 43, 44, 45, 46, 47, 49, 45, &
+      48, 50, 37, 46, 49, 50, 36, 46, 47, 49, 50, 45, &
+      46, 47, 48, 49, 50, 36, 37, 39, 45, 46, 47, 48, &
+      49, 50, 45, 46, 47, 48, 49, 50 /) 
 
-  INTEGER, PARAMETER, DIMENSION(34):: lu_crow =  (/ &
-       1, 2, 3, 10, 13, 18, 19, 20, 21, 22, 23, 24, &
-      27, 30, 33, 36, 39, 41, 44, 48, 52, 54, 56, 58, &
-      62, 66, 70, 77, 80, 84, 90, 99, 105, 110 /) 
+  INTEGER, PARAMETER, DIMENSION(51):: lu_crow =  (/ &
+       1, 2, 3, 10, 13, 18, 19, 20, 27, 30, 35, 36, &
+      37, 38, 39, 40, 41, 42, 43, 46, 49, 52, 55, 58, &
+      60, 63, 67, 71, 73, 76, 79, 81, 84, 88, 92, 94, &
+      96, 98, 102, 106, 110, 114, 121, 125, 132, 135, 139, 144, &
+     150, 159, 165 /) 
 
-  INTEGER, PARAMETER, DIMENSION(34):: lu_diag =  (/ &
-       1, 2, 3, 10, 13, 18, 19, 20, 21, 22, 23, 24, &
-      27, 30, 33, 36, 39, 41, 44, 48, 52, 54, 56, 58, &
-      62, 66, 72, 77, 81, 86, 96, 103, 109, 110 /) 
+  INTEGER, PARAMETER, DIMENSION(51):: lu_diag =  (/ &
+       1, 2, 3, 10, 13, 18, 19, 20, 27, 30, 35, 36, &
+      37, 38, 39, 40, 41, 42, 43, 46, 49, 52, 55, 58, &
+      60, 63, 67, 71, 73, 76, 79, 81, 84, 88, 92, 94, &
+      96, 98, 102, 106, 110, 116, 121, 127, 132, 136, 141, 147, &
+     157, 164, 165 /) 
 
 
 
@@ -360,56 +389,81 @@ MODULE chem_gasphase_mod
 
 
 
-  CHARACTER(len=15), PARAMETER, DIMENSION(34):: spc_names =  (/ &
+  CHARACTER(len=15), PARAMETER, DIMENSION(51):: spc_names =  (/ &
      'NH3            ','OCNV           ','OH_tra         ',&
      'O3_tra         ','HO2_tra        ','NH3_tra        ',&
-     'OCNV_tra       ','PM10           ','PM25           ',&
-     'PM10_tra       ','PM25_tra       ','HNO3           ',&
-     'H2SO4          ','OCSV           ','HNO3_tra       ',&
-     'H2SO4_tra      ','SO2_tra        ','OCSV_tra       ',&
-     'RCHO_tra       ','RO2_tra        ','RH_tra         ',&
-     'RH             ','SO2            ','RCHO           ',&
-     'NO2_tra        ','NO2_x_tra      ','NO_tra         ',&
-     'O3             ','RO2            ','NO2            ',&
-     'OH             ','NO             ','HO2            ',&
-     'H2O            ' /)
+     'OCNV_tra       ','OH_tire        ','O3_tire        ',&
+     'HO2_tire       ','NH3_tire       ','OCNV_tire      ',&
+     'PM10_tire      ','PM25_tire      ','PM10           ',&
+     'PM25           ','PM10_tra       ','PM25_tra       ',&
+     'HNO3           ','H2SO4          ','OCSV           ',&
+     'HNO3_tra       ','H2SO4_tra      ','SO2_tra        ',&
+     'OCSV_tra       ','RCHO_tra       ','RO2_tra        ',&
+     'RH_tra         ','HNO3_tire      ','H2SO4_tire     ',&
+     'SO2_tire       ','OCSV_tire      ','RCHO_tire      ',&
+     'RO2_tire       ','RH_tire        ','SO2            ',&
+     'RH             ','NO2_x_tra      ','RCHO           ',&
+     'NO2_x_tire     ','NO2_tire       ','NO_tire        ',&
+     'NO2_tra        ','NO_tra         ','O3             ',&
+     'RO2            ','HO2            ','NO2            ',&
+     'OH             ','NO             ','H2O            ' /)
 
   CHARACTER(len=100), PARAMETER, DIMENSION(30):: eqn_names_0 =  (/ &
-     '          NO2 --> O3 + NO                                                                           ',&
-     '     O3 + H2O --> 2 OH                                                                              ',&
-     '      O3 + NO --> NO2                                                                               ',&
-     '      RH + OH --> RO2 + H2O                                                                         ',&
-     '     RO2 + NO --> RCHO + NO2 + HO2                                                                  ',&
-     '     NO + HO2 --> NO2 + OH                                                                          ',&
-     '     NO2 + OH --> HNO3                                                                              ',&
-     '     SO2 + OH --> H2SO4 + HO2                                                                       ',&
-     '          NH3 --> NH3                                                                               ',&
-     '         OCNV --> OCNV                                                                              ',&
-     '    RCHO + OH --> OCSV                                                                              ',&
-     '  NO_tra + O3 --> NO2_tra + O3                                                                      ',&
-     '      NO2_tra --> NO_tra                                                                            ',&
-     ' NO_tra + RO2 --> NO2_x_tra + RO2                                                                   ',&
-     ' NO_tra + HO2 --> NO2_x_tra + HO2                                                                   ',&
-     '    NO2_x_tra --> O3_tra + NO_tra                                                                   ',&
-     ' O3_tra + H2O --> 2 OH_tra                                                                          ',&
-     '  O3_tra + NO --> NO                                                                                ',&
-     '  RH_tra + OH --> RO2_tra + OH + H2O                                                                ',&
-     ' RO2_tra + NO --> HO2_tra + RCHO_tra + NO                                                           ',&
-     ' HO2_tra + NO --> OH_tra + NO                                                                       ',&
-     ' NO2_tra + OH --> HNO3_tra + OH                                                                     ',&
-     ' SO2_tra + OH --> HO2_tra + H2SO4_tra + OH                                                          ',&
-     'RCHO_tra + OH --> OCSV_tra + OH                                                                     ',&
-     '  OH_tra + RH --> RH                                                                                ',&
-     ' OH_tra + NO2 --> NO2                                                                               ',&
-     ' OH_tra + SO2 --> SO2                                                                               ',&
-     '      NH3_tra --> NH3_tra                                                                           ',&
-     '     OCNV_tra --> OCNV_tra                                                                          ',&
-     '         PM10 --> PM10                                                                              ' /)
-  CHARACTER(len=100), PARAMETER, DIMENSION(3):: eqn_names_1 =  (/ &
-     '         PM25 --> PM25                                                                              ',&
-     '     PM10_tra --> PM10_tra                                                                          ',&
-     '     PM25_tra --> PM25_tra                                                                          ' /)
-  CHARACTER(len=100), PARAMETER, DIMENSION(33):: eqn_names =  (/&
+     '           NO2 --> O3 + NO                                                                          ',&
+     '      O3 + H2O --> 2 OH                                                                             ',&
+     '       O3 + NO --> NO2                                                                              ',&
+     '       RH + OH --> RO2 + H2O                                                                        ',&
+     '      RO2 + NO --> RCHO + HO2 + NO2                                                                 ',&
+     '      HO2 + NO --> NO2 + OH                                                                         ',&
+     '      NO2 + OH --> HNO3                                                                             ',&
+     '      SO2 + OH --> H2SO4 + HO2                                                                      ',&
+     '           NH3 --> NH3                                                                              ',&
+     '          OCNV --> OCNV                                                                             ',&
+     '     RCHO + OH --> OCSV                                                                             ',&
+     '   NO_tra + O3 --> NO2_tra + O3                                                                     ',&
+     '       NO2_tra --> NO_tra                                                                           ',&
+     '  NO_tra + RO2 --> NO2_x_tra + RO2                                                                  ',&
+     '  NO_tra + HO2 --> NO2_x_tra + HO2                                                                  ',&
+     '     NO2_x_tra --> O3_tra + NO_tra                                                                  ',&
+     '  O3_tra + H2O --> 2 OH_tra                                                                         ',&
+     '   O3_tra + NO --> NO                                                                               ',&
+     '   RH_tra + OH --> RO2_tra + OH + H2O                                                               ',&
+     '  RO2_tra + NO --> HO2_tra + RCHO_tra + NO                                                          ',&
+     '  HO2_tra + NO --> OH_tra + NO                                                                      ',&
+     '  NO2_tra + OH --> HNO3_tra + OH                                                                    ',&
+     '  SO2_tra + OH --> HO2_tra + H2SO4_tra + OH                                                         ',&
+     ' RCHO_tra + OH --> OCSV_tra + OH                                                                    ',&
+     '   OH_tra + RH --> RH                                                                               ',&
+     '  OH_tra + NO2 --> NO2                                                                              ',&
+     '  OH_tra + SO2 --> SO2                                                                              ',&
+     '       NH3_tra --> NH3_tra                                                                          ',&
+     '      OCNV_tra --> OCNV_tra                                                                         ',&
+     '          PM10 --> PM10                                                                             ' /)
+  CHARACTER(len=100), PARAMETER, DIMENSION(23):: eqn_names_1 =  (/ &
+     '          PM25 --> PM25                                                                             ',&
+     '      PM10_tra --> PM10_tra                                                                         ',&
+     '      PM25_tra --> PM25_tra                                                                         ',&
+     '  NO_tire + O3 --> NO2_tire + O3                                                                    ',&
+     '      NO2_tire --> NO_tire                                                                          ',&
+     ' NO_tire + RO2 --> NO2_x_tire + RO2                                                                 ',&
+     ' NO_tire + HO2 --> NO2_x_tire + HO2                                                                 ',&
+     '    NO2_x_tire --> O3_tire + NO_tire                                                                ',&
+     ' O3_tire + H2O --> 2 OH_tire                                                                        ',&
+     '  O3_tire + NO --> NO                                                                               ',&
+     '  RH_tire + OH --> RO2_tire + OH + H2O                                                              ',&
+     ' RO2_tire + NO --> HO2_tire + RCHO_tire + NO                                                        ',&
+     ' HO2_tire + NO --> OH_tire + NO                                                                     ',&
+     ' NO2_tire + OH --> HNO3_tire + OH                                                                   ',&
+     ' SO2_tire + OH --> HO2_tire + H2SO4_tire + OH                                                       ',&
+     'RCHO_tire + OH --> OCSV_tire + OH                                                                   ',&
+     '  OH_tire + RH --> RH                                                                               ',&
+     ' OH_tire + NO2 --> NO2                                                                              ',&
+     ' OH_tire + SO2 --> SO2                                                                              ',&
+     '      NH3_tire --> NH3_tire                                                                         ',&
+     '     OCNV_tire --> OCNV_tire                                                                        ',&
+     '     PM10_tire --> PM10_tire                                                                        ',&
+     '     PM25_tire --> PM25_tire                                                                        ' /)
+  CHARACTER(len=100), PARAMETER, DIMENSION(53):: eqn_names =  (/&
     eqn_names_0, eqn_names_1 /) 
 
 ! INLINED global variables
@@ -864,31 +918,47 @@ SUBROUTINE fun(v, f, rct, vdot)
    IF ( rct(nreact) >= 0.0_wp )  CONTINUE
 !  
 ! Computation of equation rates
-  a(1) = rct(1) * v(30)
-  a(2) = rct(2) * v(28) * f(1)
-  a(3) = rct(3) * v(28) * v(32)
-  a(4) = rct(4) * v(22) * v(31)
-  a(5) = rct(5) * v(29) * v(32)
-  a(6) = rct(6) * v(32) * v(33)
-  a(7) = rct(7) * v(30) * v(31)
-  a(8) = rct(8) * v(23) * v(31)
-  a(11) = rct(11) * v(24) * v(31)
-  a(12) = rct(12) * v(27) * v(28)
-  a(13) = rct(13) * v(25)
-  a(14) = rct(14) * v(27) * v(29)
-  a(15) = rct(15) * v(27) * v(33)
-  a(16) = rct(16) * v(26)
+  a(1) = rct(1) * v(48)
+  a(2) = rct(2) * v(45) * f(1)
+  a(3) = rct(3) * v(45) * v(50)
+  a(4) = rct(4) * v(37) * v(49)
+  a(5) = rct(5) * v(46) * v(50)
+  a(6) = rct(6) * v(47) * v(50)
+  a(7) = rct(7) * v(48) * v(49)
+  a(8) = rct(8) * v(36) * v(49)
+  a(11) = rct(11) * v(39) * v(49)
+  a(12) = rct(12) * v(44) * v(45)
+  a(13) = rct(13) * v(43)
+  a(14) = rct(14) * v(44) * v(46)
+  a(15) = rct(15) * v(44) * v(47)
+  a(16) = rct(16) * v(38)
   a(17) = rct(17) * v(4) * f(1)
-  a(18) = rct(18) * v(4) * v(32)
-  a(19) = rct(19) * v(21) * v(31)
-  a(20) = rct(20) * v(20) * v(32)
-  a(21) = rct(21) * v(5) * v(32)
-  a(22) = rct(22) * v(25) * v(31)
-  a(23) = rct(23) * v(17) * v(31)
-  a(24) = rct(24) * v(19) * v(31)
-  a(25) = rct(25) * v(3) * v(22)
-  a(26) = rct(26) * v(3) * v(30)
-  a(27) = rct(27) * v(3) * v(23)
+  a(18) = rct(18) * v(4) * v(50)
+  a(19) = rct(19) * v(28) * v(49)
+  a(20) = rct(20) * v(27) * v(50)
+  a(21) = rct(21) * v(5) * v(50)
+  a(22) = rct(22) * v(43) * v(49)
+  a(23) = rct(23) * v(24) * v(49)
+  a(24) = rct(24) * v(26) * v(49)
+  a(25) = rct(25) * v(3) * v(37)
+  a(26) = rct(26) * v(3) * v(48)
+  a(27) = rct(27) * v(3) * v(36)
+  a(34) = rct(34) * v(42) * v(45)
+  a(35) = rct(35) * v(41)
+  a(36) = rct(36) * v(42) * v(46)
+  a(37) = rct(37) * v(42) * v(47)
+  a(38) = rct(38) * v(40)
+  a(39) = rct(39) * v(9) * f(1)
+  a(40) = rct(40) * v(9) * v(50)
+  a(41) = rct(41) * v(35) * v(49)
+  a(42) = rct(42) * v(34) * v(50)
+  a(43) = rct(43) * v(10) * v(50)
+  a(44) = rct(44) * v(41) * v(49)
+  a(45) = rct(45) * v(31) * v(49)
+  a(46) = rct(46) * v(33) * v(49)
+  a(47) = rct(47) * v(8) * v(37)
+  a(48) = rct(48) * v(8) * v(48)
+  a(49) = rct(49) * v(8) * v(36)
 
 ! Aggregate function
   vdot(1) = 0
@@ -898,32 +968,49 @@ SUBROUTINE fun(v, f, rct, vdot)
   vdot(5) = a(20) - a(21) + a(23)
   vdot(6) = 0
   vdot(7) = 0
-  vdot(8) = 0
-  vdot(9) = 0
-  vdot(10) = 0
+  vdot(8) = 2* a(39) + a(43) - a(47) - a(48) - a(49)
+  vdot(9) = a(38) - a(39) - a(40)
+  vdot(10) = a(42) - a(43) + a(45)
   vdot(11) = 0
-  vdot(12) = a(7)
-  vdot(13) = a(8)
-  vdot(14) = a(11)
-  vdot(15) = a(22)
-  vdot(16) = a(23)
-  vdot(17) = - a(23)
-  vdot(18) = a(24)
-  vdot(19) = a(20) - a(24)
-  vdot(20) = a(19) - a(20)
-  vdot(21) = - a(19)
-  vdot(22) = - a(4)
-  vdot(23) = - a(8)
-  vdot(24) = a(5) - a(11)
-  vdot(25) = a(12) - a(13) - a(22)
-  vdot(26) = a(14) + a(15) - a(16)
-  vdot(27) = - a(12) + a(13) - a(14) - a(15) + a(16)
-  vdot(28) = a(1) - a(2) - a(3)
-  vdot(29) = a(4) - a(5)
-  vdot(30) = - a(1) + a(3) + a(5) + a(6) - a(7)
-  vdot(31) = 2* a(2) - a(4) + a(6) - a(7) - a(8) - a(11)
-  vdot(32) = a(1) - a(3) - a(5) - a(6)
-  vdot(33) = a(5) - a(6) + a(8)
+  vdot(12) = 0
+  vdot(13) = 0
+  vdot(14) = 0
+  vdot(15) = 0
+  vdot(16) = 0
+  vdot(17) = 0
+  vdot(18) = 0
+  vdot(19) = a(7)
+  vdot(20) = a(8)
+  vdot(21) = a(11)
+  vdot(22) = a(22)
+  vdot(23) = a(23)
+  vdot(24) = - a(23)
+  vdot(25) = a(24)
+  vdot(26) = a(20) - a(24)
+  vdot(27) = a(19) - a(20)
+  vdot(28) = - a(19)
+  vdot(29) = a(44)
+  vdot(30) = a(45)
+  vdot(31) = - a(45)
+  vdot(32) = a(46)
+  vdot(33) = a(42) - a(46)
+  vdot(34) = a(41) - a(42)
+  vdot(35) = - a(41)
+  vdot(36) = - a(8)
+  vdot(37) = - a(4)
+  vdot(38) = a(14) + a(15) - a(16)
+  vdot(39) = a(5) - a(11)
+  vdot(40) = a(36) + a(37) - a(38)
+  vdot(41) = a(34) - a(35) - a(44)
+  vdot(42) = - a(34) + a(35) - a(36) - a(37) + a(38)
+  vdot(43) = a(12) - a(13) - a(22)
+  vdot(44) = - a(12) + a(13) - a(14) - a(15) + a(16)
+  vdot(45) = a(1) - a(2) - a(3)
+  vdot(46) = a(4) - a(5)
+  vdot(47) = a(5) - a(6) + a(8)
+  vdot(48) = - a(1) + a(3) + a(5) + a(6) - a(7)
+  vdot(49) = 2* a(2) - a(4) + a(6) - a(7) - a(8) - a(11)
+  vdot(50) = a(1) - a(3) - a(5) - a(6)
       
 END SUBROUTINE fun
  
@@ -934,43 +1021,63 @@ SUBROUTINE kppsolve(jvs, x)
 ! X - Vector for variables
   REAL(kind=wp):: x(nvar)
 
-  x(27) = x(27) - jvs(70) * x(25) - jvs(71) * x(26)
-  x(29) = x(29) - jvs(80) * x(22)
-  x(30) = x(30) - jvs(84) * x(28) - jvs(85) * x(29)
-  x(31) = x(31) - jvs(90) * x(22) - jvs(91) * x(23) - jvs(92) * x(24) - jvs(93) * x(28) - jvs(94) * x(29) - jvs(95) * x(30)
-  x(32) = x(32) - jvs(99) * x(28) - jvs(100) * x(29) - jvs(101) * x(30) - jvs(102) * x(31)
-  x(33) = x(33) - jvs(105) * x(23) - jvs(106) * x(29) - jvs(107) * x(31) - jvs(108) * x(32)
-  x(33) = x(33) / jvs(109)
-  x(32) = (x(32) - jvs(104) * x(33)) /(jvs(103))
-  x(31) = (x(31) - jvs(97) * x(32) - jvs(98) * x(33)) /(jvs(96))
-  x(30) = (x(30) - jvs(87) * x(31) - jvs(88) * x(32) - jvs(89) * x(33)) /(jvs(86))
-  x(29) = (x(29) - jvs(82) * x(31) - jvs(83) * x(32)) /(jvs(81))
-  x(28) = (x(28) - jvs(78) * x(30) - jvs(79) * x(32)) /(jvs(77))
-  x(27) = (x(27) - jvs(73) * x(28) - jvs(74) * x(29) - jvs(75) * x(31) - jvs(76) * x(33)) /(jvs(72))
-  x(26) = (x(26) - jvs(67) * x(27) - jvs(68) * x(29) - jvs(69) * x(33)) /(jvs(66))
-  x(25) = (x(25) - jvs(63) * x(27) - jvs(64) * x(28) - jvs(65) * x(31)) /(jvs(62))
-  x(24) = (x(24) - jvs(59) * x(29) - jvs(60) * x(31) - jvs(61) * x(32)) /(jvs(58))
-  x(23) = (x(23) - jvs(57) * x(31)) /(jvs(56))
-  x(22) = (x(22) - jvs(55) * x(31)) /(jvs(54))
-  x(21) = (x(21) - jvs(53) * x(31)) /(jvs(52))
-  x(20) = (x(20) - jvs(49) * x(21) - jvs(50) * x(31) - jvs(51) * x(32)) /(jvs(48))
-  x(19) = (x(19) - jvs(45) * x(20) - jvs(46) * x(31) - jvs(47) * x(32)) /(jvs(44))
-  x(18) = (x(18) - jvs(42) * x(19) - jvs(43) * x(31)) /(jvs(41))
-  x(17) = (x(17) - jvs(40) * x(31)) /(jvs(39))
-  x(16) = (x(16) - jvs(37) * x(17) - jvs(38) * x(31)) /(jvs(36))
-  x(15) = (x(15) - jvs(34) * x(25) - jvs(35) * x(31)) /(jvs(33))
-  x(14) = (x(14) - jvs(31) * x(24) - jvs(32) * x(31)) /(jvs(30))
-  x(13) = (x(13) - jvs(28) * x(23) - jvs(29) * x(31)) /(jvs(27))
-  x(12) = (x(12) - jvs(25) * x(30) - jvs(26) * x(31)) /(jvs(24))
-  x(11) = x(11) / jvs(23)
-  x(10) = x(10) / jvs(22)
-  x(9) = x(9) / jvs(21)
-  x(8) = x(8) / jvs(20)
+  x(42) = x(42) - jvs(114) * x(40) - jvs(115) * x(41)
+  x(44) = x(44) - jvs(125) * x(38) - jvs(126) * x(43)
+  x(46) = x(46) - jvs(135) * x(37)
+  x(47) = x(47) - jvs(139) * x(36) - jvs(140) * x(46)
+  x(48) = x(48) - jvs(144) * x(45) - jvs(145) * x(46) - jvs(146) * x(47)
+  x(49) = x(49) - jvs(150) * x(36) - jvs(151) * x(37) - jvs(152) * x(39) - jvs(153) * x(45) - jvs(154) * x(46) - jvs(155) * x(47) &
+                     - jvs(156) * x(48)
+  x(50) = x(50) - jvs(159) * x(45) - jvs(160) * x(46) - jvs(161) * x(47) - jvs(162) * x(48) - jvs(163) * x(49)
+  x(50) = x(50) / jvs(164)
+  x(49) = (x(49) - jvs(158) * x(50)) /(jvs(157))
+  x(48) = (x(48) - jvs(148) * x(49) - jvs(149) * x(50)) /(jvs(147))
+  x(47) = (x(47) - jvs(142) * x(49) - jvs(143) * x(50)) /(jvs(141))
+  x(46) = (x(46) - jvs(137) * x(49) - jvs(138) * x(50)) /(jvs(136))
+  x(45) = (x(45) - jvs(133) * x(48) - jvs(134) * x(50)) /(jvs(132))
+  x(44) = (x(44) - jvs(128) * x(45) - jvs(129) * x(46) - jvs(130) * x(47) - jvs(131) * x(49)) /(jvs(127))
+  x(43) = (x(43) - jvs(122) * x(44) - jvs(123) * x(45) - jvs(124) * x(49)) /(jvs(121))
+  x(42) = (x(42) - jvs(117) * x(45) - jvs(118) * x(46) - jvs(119) * x(47) - jvs(120) * x(49)) /(jvs(116))
+  x(41) = (x(41) - jvs(111) * x(42) - jvs(112) * x(45) - jvs(113) * x(49)) /(jvs(110))
+  x(40) = (x(40) - jvs(107) * x(42) - jvs(108) * x(46) - jvs(109) * x(47)) /(jvs(106))
+  x(39) = (x(39) - jvs(103) * x(46) - jvs(104) * x(49) - jvs(105) * x(50)) /(jvs(102))
+  x(38) = (x(38) - jvs(99) * x(44) - jvs(100) * x(46) - jvs(101) * x(47)) /(jvs(98))
+  x(37) = (x(37) - jvs(97) * x(49)) /(jvs(96))
+  x(36) = (x(36) - jvs(95) * x(49)) /(jvs(94))
+  x(35) = (x(35) - jvs(93) * x(49)) /(jvs(92))
+  x(34) = (x(34) - jvs(89) * x(35) - jvs(90) * x(49) - jvs(91) * x(50)) /(jvs(88))
+  x(33) = (x(33) - jvs(85) * x(34) - jvs(86) * x(49) - jvs(87) * x(50)) /(jvs(84))
+  x(32) = (x(32) - jvs(82) * x(33) - jvs(83) * x(49)) /(jvs(81))
+  x(31) = (x(31) - jvs(80) * x(49)) /(jvs(79))
+  x(30) = (x(30) - jvs(77) * x(31) - jvs(78) * x(49)) /(jvs(76))
+  x(29) = (x(29) - jvs(74) * x(41) - jvs(75) * x(49)) /(jvs(73))
+  x(28) = (x(28) - jvs(72) * x(49)) /(jvs(71))
+  x(27) = (x(27) - jvs(68) * x(28) - jvs(69) * x(49) - jvs(70) * x(50)) /(jvs(67))
+  x(26) = (x(26) - jvs(64) * x(27) - jvs(65) * x(49) - jvs(66) * x(50)) /(jvs(63))
+  x(25) = (x(25) - jvs(61) * x(26) - jvs(62) * x(49)) /(jvs(60))
+  x(24) = (x(24) - jvs(59) * x(49)) /(jvs(58))
+  x(23) = (x(23) - jvs(56) * x(24) - jvs(57) * x(49)) /(jvs(55))
+  x(22) = (x(22) - jvs(53) * x(43) - jvs(54) * x(49)) /(jvs(52))
+  x(21) = (x(21) - jvs(50) * x(39) - jvs(51) * x(49)) /(jvs(49))
+  x(20) = (x(20) - jvs(47) * x(36) - jvs(48) * x(49)) /(jvs(46))
+  x(19) = (x(19) - jvs(44) * x(48) - jvs(45) * x(49)) /(jvs(43))
+  x(18) = x(18) / jvs(42)
+  x(17) = x(17) / jvs(41)
+  x(16) = x(16) / jvs(40)
+  x(15) = x(15) / jvs(39)
+  x(14) = x(14) / jvs(38)
+  x(13) = x(13) / jvs(37)
+  x(12) = x(12) / jvs(36)
+  x(11) = x(11) / jvs(35)
+  x(10) = (x(10) - jvs(31) * x(31) - jvs(32) * x(34) - jvs(33) * x(49) - jvs(34) * x(50)) /(jvs(30))
+  x(9) = (x(9) - jvs(28) * x(40) - jvs(29) * x(50)) /(jvs(27))
+  x(8) = (x(8) - jvs(21) * x(9) - jvs(22) * x(10) - jvs(23) * x(36) - jvs(24) * x(37) - jvs(25) * x(48) - jvs(26) * x(50)) &
+                     /(jvs(20))
   x(7) = x(7) / jvs(19)
   x(6) = x(6) / jvs(18)
-  x(5) = (x(5) - jvs(14) * x(17) - jvs(15) * x(20) - jvs(16) * x(31) - jvs(17) * x(32)) /(jvs(13))
-  x(4) = (x(4) - jvs(11) * x(26) - jvs(12) * x(32)) /(jvs(10))
-  x(3) = (x(3) - jvs(4) * x(4) - jvs(5) * x(5) - jvs(6) * x(22) - jvs(7) * x(23) - jvs(8) * x(30) - jvs(9) * x(32)) /(jvs(3))
+  x(5) = (x(5) - jvs(14) * x(24) - jvs(15) * x(27) - jvs(16) * x(49) - jvs(17) * x(50)) /(jvs(13))
+  x(4) = (x(4) - jvs(11) * x(38) - jvs(12) * x(50)) /(jvs(10))
+  x(3) = (x(3) - jvs(4) * x(4) - jvs(5) * x(5) - jvs(6) * x(36) - jvs(7) * x(37) - jvs(8) * x(48) - jvs(9) * x(50)) /(jvs(3))
   x(2) = x(2) / jvs(2)
   x(1) = x(1) / jvs(1)
       
@@ -990,118 +1097,184 @@ SUBROUTINE jac_sp(v, f, rct, jvs)
 
 ! Local variables
 ! B - Temporary array
-  REAL(kind=wp):: b(55)
+  REAL(kind=wp):: b(89)
 !
 ! The following lines are just to avoid compiler message about unused variables
    IF ( f(nfix) >= 0.0_wp )  CONTINUE
    IF ( v(nvar) >= 0.0_wp )  CONTINUE
 
-! B(1) = dA(1)/dV(30)
+! B(1) = dA(1)/dV(48)
   b(1) = rct(1)
-! B(2) = dA(2)/dV(28)
+! B(2) = dA(2)/dV(45)
   b(2) = rct(2) * f(1)
-! B(4) = dA(3)/dV(28)
-  b(4) = rct(3) * v(32)
-! B(5) = dA(3)/dV(32)
-  b(5) = rct(3) * v(28)
-! B(6) = dA(4)/dV(22)
-  b(6) = rct(4) * v(31)
-! B(7) = dA(4)/dV(31)
-  b(7) = rct(4) * v(22)
-! B(8) = dA(5)/dV(29)
-  b(8) = rct(5) * v(32)
-! B(9) = dA(5)/dV(32)
-  b(9) = rct(5) * v(29)
-! B(10) = dA(6)/dV(32)
-  b(10) = rct(6) * v(33)
-! B(11) = dA(6)/dV(33)
-  b(11) = rct(6) * v(32)
-! B(12) = dA(7)/dV(30)
-  b(12) = rct(7) * v(31)
-! B(13) = dA(7)/dV(31)
-  b(13) = rct(7) * v(30)
-! B(14) = dA(8)/dV(23)
-  b(14) = rct(8) * v(31)
-! B(15) = dA(8)/dV(31)
-  b(15) = rct(8) * v(23)
+! B(4) = dA(3)/dV(45)
+  b(4) = rct(3) * v(50)
+! B(5) = dA(3)/dV(50)
+  b(5) = rct(3) * v(45)
+! B(6) = dA(4)/dV(37)
+  b(6) = rct(4) * v(49)
+! B(7) = dA(4)/dV(49)
+  b(7) = rct(4) * v(37)
+! B(8) = dA(5)/dV(46)
+  b(8) = rct(5) * v(50)
+! B(9) = dA(5)/dV(50)
+  b(9) = rct(5) * v(46)
+! B(10) = dA(6)/dV(47)
+  b(10) = rct(6) * v(50)
+! B(11) = dA(6)/dV(50)
+  b(11) = rct(6) * v(47)
+! B(12) = dA(7)/dV(48)
+  b(12) = rct(7) * v(49)
+! B(13) = dA(7)/dV(49)
+  b(13) = rct(7) * v(48)
+! B(14) = dA(8)/dV(36)
+  b(14) = rct(8) * v(49)
+! B(15) = dA(8)/dV(49)
+  b(15) = rct(8) * v(36)
 ! B(16) = dA(9)/dV(1)
   b(16) = rct(9)
 ! B(17) = dA(10)/dV(2)
   b(17) = rct(10)
-! B(18) = dA(11)/dV(24)
-  b(18) = rct(11) * v(31)
-! B(19) = dA(11)/dV(31)
-  b(19) = rct(11) * v(24)
-! B(20) = dA(12)/dV(27)
-  b(20) = rct(12) * v(28)
-! B(21) = dA(12)/dV(28)
-  b(21) = rct(12) * v(27)
-! B(22) = dA(13)/dV(25)
+! B(18) = dA(11)/dV(39)
+  b(18) = rct(11) * v(49)
+! B(19) = dA(11)/dV(49)
+  b(19) = rct(11) * v(39)
+! B(20) = dA(12)/dV(44)
+  b(20) = rct(12) * v(45)
+! B(21) = dA(12)/dV(45)
+  b(21) = rct(12) * v(44)
+! B(22) = dA(13)/dV(43)
   b(22) = rct(13)
-! B(23) = dA(14)/dV(27)
-  b(23) = rct(14) * v(29)
-! B(24) = dA(14)/dV(29)
-  b(24) = rct(14) * v(27)
-! B(25) = dA(15)/dV(27)
-  b(25) = rct(15) * v(33)
-! B(26) = dA(15)/dV(33)
-  b(26) = rct(15) * v(27)
-! B(27) = dA(16)/dV(26)
+! B(23) = dA(14)/dV(44)
+  b(23) = rct(14) * v(46)
+! B(24) = dA(14)/dV(46)
+  b(24) = rct(14) * v(44)
+! B(25) = dA(15)/dV(44)
+  b(25) = rct(15) * v(47)
+! B(26) = dA(15)/dV(47)
+  b(26) = rct(15) * v(44)
+! B(27) = dA(16)/dV(38)
   b(27) = rct(16)
 ! B(28) = dA(17)/dV(4)
   b(28) = rct(17) * f(1)
 ! B(30) = dA(18)/dV(4)
-  b(30) = rct(18) * v(32)
-! B(31) = dA(18)/dV(32)
+  b(30) = rct(18) * v(50)
+! B(31) = dA(18)/dV(50)
   b(31) = rct(18) * v(4)
-! B(32) = dA(19)/dV(21)
-  b(32) = rct(19) * v(31)
-! B(33) = dA(19)/dV(31)
-  b(33) = rct(19) * v(21)
-! B(34) = dA(20)/dV(20)
-  b(34) = rct(20) * v(32)
-! B(35) = dA(20)/dV(32)
-  b(35) = rct(20) * v(20)
+! B(32) = dA(19)/dV(28)
+  b(32) = rct(19) * v(49)
+! B(33) = dA(19)/dV(49)
+  b(33) = rct(19) * v(28)
+! B(34) = dA(20)/dV(27)
+  b(34) = rct(20) * v(50)
+! B(35) = dA(20)/dV(50)
+  b(35) = rct(20) * v(27)
 ! B(36) = dA(21)/dV(5)
-  b(36) = rct(21) * v(32)
-! B(37) = dA(21)/dV(32)
+  b(36) = rct(21) * v(50)
+! B(37) = dA(21)/dV(50)
   b(37) = rct(21) * v(5)
-! B(38) = dA(22)/dV(25)
-  b(38) = rct(22) * v(31)
-! B(39) = dA(22)/dV(31)
-  b(39) = rct(22) * v(25)
-! B(40) = dA(23)/dV(17)
-  b(40) = rct(23) * v(31)
-! B(41) = dA(23)/dV(31)
-  b(41) = rct(23) * v(17)
-! B(42) = dA(24)/dV(19)
-  b(42) = rct(24) * v(31)
-! B(43) = dA(24)/dV(31)
-  b(43) = rct(24) * v(19)
+! B(38) = dA(22)/dV(43)
+  b(38) = rct(22) * v(49)
+! B(39) = dA(22)/dV(49)
+  b(39) = rct(22) * v(43)
+! B(40) = dA(23)/dV(24)
+  b(40) = rct(23) * v(49)
+! B(41) = dA(23)/dV(49)
+  b(41) = rct(23) * v(24)
+! B(42) = dA(24)/dV(26)
+  b(42) = rct(24) * v(49)
+! B(43) = dA(24)/dV(49)
+  b(43) = rct(24) * v(26)
 ! B(44) = dA(25)/dV(3)
-  b(44) = rct(25) * v(22)
-! B(45) = dA(25)/dV(22)
+  b(44) = rct(25) * v(37)
+! B(45) = dA(25)/dV(37)
   b(45) = rct(25) * v(3)
 ! B(46) = dA(26)/dV(3)
-  b(46) = rct(26) * v(30)
-! B(47) = dA(26)/dV(30)
+  b(46) = rct(26) * v(48)
+! B(47) = dA(26)/dV(48)
   b(47) = rct(26) * v(3)
 ! B(48) = dA(27)/dV(3)
-  b(48) = rct(27) * v(23)
-! B(49) = dA(27)/dV(23)
+  b(48) = rct(27) * v(36)
+! B(49) = dA(27)/dV(36)
   b(49) = rct(27) * v(3)
 ! B(50) = dA(28)/dV(6)
   b(50) = rct(28)
 ! B(51) = dA(29)/dV(7)
   b(51) = rct(29)
-! B(52) = dA(30)/dV(8)
+! B(52) = dA(30)/dV(15)
   b(52) = rct(30)
-! B(53) = dA(31)/dV(9)
+! B(53) = dA(31)/dV(16)
   b(53) = rct(31)
-! B(54) = dA(32)/dV(10)
+! B(54) = dA(32)/dV(17)
   b(54) = rct(32)
-! B(55) = dA(33)/dV(11)
+! B(55) = dA(33)/dV(18)
   b(55) = rct(33)
+! B(56) = dA(34)/dV(42)
+  b(56) = rct(34) * v(45)
+! B(57) = dA(34)/dV(45)
+  b(57) = rct(34) * v(42)
+! B(58) = dA(35)/dV(41)
+  b(58) = rct(35)
+! B(59) = dA(36)/dV(42)
+  b(59) = rct(36) * v(46)
+! B(60) = dA(36)/dV(46)
+  b(60) = rct(36) * v(42)
+! B(61) = dA(37)/dV(42)
+  b(61) = rct(37) * v(47)
+! B(62) = dA(37)/dV(47)
+  b(62) = rct(37) * v(42)
+! B(63) = dA(38)/dV(40)
+  b(63) = rct(38)
+! B(64) = dA(39)/dV(9)
+  b(64) = rct(39) * f(1)
+! B(66) = dA(40)/dV(9)
+  b(66) = rct(40) * v(50)
+! B(67) = dA(40)/dV(50)
+  b(67) = rct(40) * v(9)
+! B(68) = dA(41)/dV(35)
+  b(68) = rct(41) * v(49)
+! B(69) = dA(41)/dV(49)
+  b(69) = rct(41) * v(35)
+! B(70) = dA(42)/dV(34)
+  b(70) = rct(42) * v(50)
+! B(71) = dA(42)/dV(50)
+  b(71) = rct(42) * v(34)
+! B(72) = dA(43)/dV(10)
+  b(72) = rct(43) * v(50)
+! B(73) = dA(43)/dV(50)
+  b(73) = rct(43) * v(10)
+! B(74) = dA(44)/dV(41)
+  b(74) = rct(44) * v(49)
+! B(75) = dA(44)/dV(49)
+  b(75) = rct(44) * v(41)
+! B(76) = dA(45)/dV(31)
+  b(76) = rct(45) * v(49)
+! B(77) = dA(45)/dV(49)
+  b(77) = rct(45) * v(31)
+! B(78) = dA(46)/dV(33)
+  b(78) = rct(46) * v(49)
+! B(79) = dA(46)/dV(49)
+  b(79) = rct(46) * v(33)
+! B(80) = dA(47)/dV(8)
+  b(80) = rct(47) * v(37)
+! B(81) = dA(47)/dV(37)
+  b(81) = rct(47) * v(8)
+! B(82) = dA(48)/dV(8)
+  b(82) = rct(48) * v(48)
+! B(83) = dA(48)/dV(48)
+  b(83) = rct(48) * v(8)
+! B(84) = dA(49)/dV(8)
+  b(84) = rct(49) * v(36)
+! B(85) = dA(49)/dV(36)
+  b(85) = rct(49) * v(8)
+! B(86) = dA(50)/dV(11)
+  b(86) = rct(50)
+! B(87) = dA(51)/dV(12)
+  b(87) = rct(51)
+! B(88) = dA(52)/dV(13)
+  b(88) = rct(52)
+! B(89) = dA(53)/dV(14)
+  b(89) = rct(53)
 
 ! Construct the Jacobian terms from B's
 ! JVS(1) = Jac_FULL(1,1)
@@ -1114,214 +1287,324 @@ SUBROUTINE jac_sp(v, f, rct, jvs)
   jvs(4) = 2* b(28)
 ! JVS(5) = Jac_FULL(3,5)
   jvs(5) = b(36)
-! JVS(6) = Jac_FULL(3,22)
-  jvs(6) = - b(45)
-! JVS(7) = Jac_FULL(3,23)
-  jvs(7) = - b(49)
-! JVS(8) = Jac_FULL(3,30)
+! JVS(6) = Jac_FULL(3,36)
+  jvs(6) = - b(49)
+! JVS(7) = Jac_FULL(3,37)
+  jvs(7) = - b(45)
+! JVS(8) = Jac_FULL(3,48)
   jvs(8) = - b(47)
-! JVS(9) = Jac_FULL(3,32)
+! JVS(9) = Jac_FULL(3,50)
   jvs(9) = b(37)
 ! JVS(10) = Jac_FULL(4,4)
   jvs(10) = - b(28) - b(30)
-! JVS(11) = Jac_FULL(4,26)
+! JVS(11) = Jac_FULL(4,38)
   jvs(11) = b(27)
-! JVS(12) = Jac_FULL(4,32)
+! JVS(12) = Jac_FULL(4,50)
   jvs(12) = - b(31)
 ! JVS(13) = Jac_FULL(5,5)
   jvs(13) = - b(36)
-! JVS(14) = Jac_FULL(5,17)
+! JVS(14) = Jac_FULL(5,24)
   jvs(14) = b(40)
-! JVS(15) = Jac_FULL(5,20)
+! JVS(15) = Jac_FULL(5,27)
   jvs(15) = b(34)
-! JVS(16) = Jac_FULL(5,31)
+! JVS(16) = Jac_FULL(5,49)
   jvs(16) = b(41)
-! JVS(17) = Jac_FULL(5,32)
+! JVS(17) = Jac_FULL(5,50)
   jvs(17) = b(35) - b(37)
 ! JVS(18) = Jac_FULL(6,6)
   jvs(18) = 0
 ! JVS(19) = Jac_FULL(7,7)
   jvs(19) = 0
 ! JVS(20) = Jac_FULL(8,8)
-  jvs(20) = 0
-! JVS(21) = Jac_FULL(9,9)
-  jvs(21) = 0
-! JVS(22) = Jac_FULL(10,10)
-  jvs(22) = 0
-! JVS(23) = Jac_FULL(11,11)
-  jvs(23) = 0
-! JVS(24) = Jac_FULL(12,12)
-  jvs(24) = 0
-! JVS(25) = Jac_FULL(12,30)
-  jvs(25) = b(12)
-! JVS(26) = Jac_FULL(12,31)
-  jvs(26) = b(13)
-! JVS(27) = Jac_FULL(13,13)
-  jvs(27) = 0
-! JVS(28) = Jac_FULL(13,23)
-  jvs(28) = b(14)
-! JVS(29) = Jac_FULL(13,31)
-  jvs(29) = b(15)
-! JVS(30) = Jac_FULL(14,14)
-  jvs(30) = 0
-! JVS(31) = Jac_FULL(14,24)
-  jvs(31) = b(18)
-! JVS(32) = Jac_FULL(14,31)
-  jvs(32) = b(19)
-! JVS(33) = Jac_FULL(15,15)
-  jvs(33) = 0
-! JVS(34) = Jac_FULL(15,25)
-  jvs(34) = b(38)
-! JVS(35) = Jac_FULL(15,31)
-  jvs(35) = b(39)
-! JVS(36) = Jac_FULL(16,16)
+  jvs(20) = - b(80) - b(82) - b(84)
+! JVS(21) = Jac_FULL(8,9)
+  jvs(21) = 2* b(64)
+! JVS(22) = Jac_FULL(8,10)
+  jvs(22) = b(72)
+! JVS(23) = Jac_FULL(8,36)
+  jvs(23) = - b(85)
+! JVS(24) = Jac_FULL(8,37)
+  jvs(24) = - b(81)
+! JVS(25) = Jac_FULL(8,48)
+  jvs(25) = - b(83)
+! JVS(26) = Jac_FULL(8,50)
+  jvs(26) = b(73)
+! JVS(27) = Jac_FULL(9,9)
+  jvs(27) = - b(64) - b(66)
+! JVS(28) = Jac_FULL(9,40)
+  jvs(28) = b(63)
+! JVS(29) = Jac_FULL(9,50)
+  jvs(29) = - b(67)
+! JVS(30) = Jac_FULL(10,10)
+  jvs(30) = - b(72)
+! JVS(31) = Jac_FULL(10,31)
+  jvs(31) = b(76)
+! JVS(32) = Jac_FULL(10,34)
+  jvs(32) = b(70)
+! JVS(33) = Jac_FULL(10,49)
+  jvs(33) = b(77)
+! JVS(34) = Jac_FULL(10,50)
+  jvs(34) = b(71) - b(73)
+! JVS(35) = Jac_FULL(11,11)
+  jvs(35) = 0
+! JVS(36) = Jac_FULL(12,12)
   jvs(36) = 0
-! JVS(37) = Jac_FULL(16,17)
-  jvs(37) = b(40)
-! JVS(38) = Jac_FULL(16,31)
-  jvs(38) = b(41)
-! JVS(39) = Jac_FULL(17,17)
-  jvs(39) = - b(40)
-! JVS(40) = Jac_FULL(17,31)
-  jvs(40) = - b(41)
-! JVS(41) = Jac_FULL(18,18)
+! JVS(37) = Jac_FULL(13,13)
+  jvs(37) = 0
+! JVS(38) = Jac_FULL(14,14)
+  jvs(38) = 0
+! JVS(39) = Jac_FULL(15,15)
+  jvs(39) = 0
+! JVS(40) = Jac_FULL(16,16)
+  jvs(40) = 0
+! JVS(41) = Jac_FULL(17,17)
   jvs(41) = 0
-! JVS(42) = Jac_FULL(18,19)
-  jvs(42) = b(42)
-! JVS(43) = Jac_FULL(18,31)
-  jvs(43) = b(43)
-! JVS(44) = Jac_FULL(19,19)
-  jvs(44) = - b(42)
-! JVS(45) = Jac_FULL(19,20)
-  jvs(45) = b(34)
-! JVS(46) = Jac_FULL(19,31)
-  jvs(46) = - b(43)
-! JVS(47) = Jac_FULL(19,32)
-  jvs(47) = b(35)
-! JVS(48) = Jac_FULL(20,20)
-  jvs(48) = - b(34)
-! JVS(49) = Jac_FULL(20,21)
-  jvs(49) = b(32)
-! JVS(50) = Jac_FULL(20,31)
-  jvs(50) = b(33)
-! JVS(51) = Jac_FULL(20,32)
-  jvs(51) = - b(35)
-! JVS(52) = Jac_FULL(21,21)
-  jvs(52) = - b(32)
-! JVS(53) = Jac_FULL(21,31)
-  jvs(53) = - b(33)
-! JVS(54) = Jac_FULL(22,22)
-  jvs(54) = - b(6)
-! JVS(55) = Jac_FULL(22,31)
-  jvs(55) = - b(7)
-! JVS(56) = Jac_FULL(23,23)
-  jvs(56) = - b(14)
-! JVS(57) = Jac_FULL(23,31)
-  jvs(57) = - b(15)
+! JVS(42) = Jac_FULL(18,18)
+  jvs(42) = 0
+! JVS(43) = Jac_FULL(19,19)
+  jvs(43) = 0
+! JVS(44) = Jac_FULL(19,48)
+  jvs(44) = b(12)
+! JVS(45) = Jac_FULL(19,49)
+  jvs(45) = b(13)
+! JVS(46) = Jac_FULL(20,20)
+  jvs(46) = 0
+! JVS(47) = Jac_FULL(20,36)
+  jvs(47) = b(14)
+! JVS(48) = Jac_FULL(20,49)
+  jvs(48) = b(15)
+! JVS(49) = Jac_FULL(21,21)
+  jvs(49) = 0
+! JVS(50) = Jac_FULL(21,39)
+  jvs(50) = b(18)
+! JVS(51) = Jac_FULL(21,49)
+  jvs(51) = b(19)
+! JVS(52) = Jac_FULL(22,22)
+  jvs(52) = 0
+! JVS(53) = Jac_FULL(22,43)
+  jvs(53) = b(38)
+! JVS(54) = Jac_FULL(22,49)
+  jvs(54) = b(39)
+! JVS(55) = Jac_FULL(23,23)
+  jvs(55) = 0
+! JVS(56) = Jac_FULL(23,24)
+  jvs(56) = b(40)
+! JVS(57) = Jac_FULL(23,49)
+  jvs(57) = b(41)
 ! JVS(58) = Jac_FULL(24,24)
-  jvs(58) = - b(18)
-! JVS(59) = Jac_FULL(24,29)
-  jvs(59) = b(8)
-! JVS(60) = Jac_FULL(24,31)
-  jvs(60) = - b(19)
-! JVS(61) = Jac_FULL(24,32)
-  jvs(61) = b(9)
-! JVS(62) = Jac_FULL(25,25)
-  jvs(62) = - b(22) - b(38)
-! JVS(63) = Jac_FULL(25,27)
-  jvs(63) = b(20)
-! JVS(64) = Jac_FULL(25,28)
-  jvs(64) = b(21)
-! JVS(65) = Jac_FULL(25,31)
-  jvs(65) = - b(39)
-! JVS(66) = Jac_FULL(26,26)
-  jvs(66) = - b(27)
-! JVS(67) = Jac_FULL(26,27)
-  jvs(67) = b(23) + b(25)
-! JVS(68) = Jac_FULL(26,29)
-  jvs(68) = b(24)
-! JVS(69) = Jac_FULL(26,33)
-  jvs(69) = b(26)
-! JVS(70) = Jac_FULL(27,25)
-  jvs(70) = b(22)
-! JVS(71) = Jac_FULL(27,26)
-  jvs(71) = b(27)
-! JVS(72) = Jac_FULL(27,27)
-  jvs(72) = - b(20) - b(23) - b(25)
-! JVS(73) = Jac_FULL(27,28)
-  jvs(73) = - b(21)
-! JVS(74) = Jac_FULL(27,29)
-  jvs(74) = - b(24)
-! JVS(75) = Jac_FULL(27,31)
-  jvs(75) = 0
-! JVS(76) = Jac_FULL(27,33)
-  jvs(76) = - b(26)
-! JVS(77) = Jac_FULL(28,28)
-  jvs(77) = - b(2) - b(4)
-! JVS(78) = Jac_FULL(28,30)
-  jvs(78) = b(1)
-! JVS(79) = Jac_FULL(28,32)
-  jvs(79) = - b(5)
-! JVS(80) = Jac_FULL(29,22)
-  jvs(80) = b(6)
-! JVS(81) = Jac_FULL(29,29)
-  jvs(81) = - b(8)
-! JVS(82) = Jac_FULL(29,31)
-  jvs(82) = b(7)
-! JVS(83) = Jac_FULL(29,32)
-  jvs(83) = - b(9)
-! JVS(84) = Jac_FULL(30,28)
-  jvs(84) = b(4)
-! JVS(85) = Jac_FULL(30,29)
-  jvs(85) = b(8)
-! JVS(86) = Jac_FULL(30,30)
-  jvs(86) = - b(1) - b(12)
-! JVS(87) = Jac_FULL(30,31)
-  jvs(87) = - b(13)
-! JVS(88) = Jac_FULL(30,32)
-  jvs(88) = b(5) + b(9) + b(10)
-! JVS(89) = Jac_FULL(30,33)
-  jvs(89) = b(11)
-! JVS(90) = Jac_FULL(31,22)
-  jvs(90) = - b(6)
-! JVS(91) = Jac_FULL(31,23)
-  jvs(91) = - b(14)
-! JVS(92) = Jac_FULL(31,24)
-  jvs(92) = - b(18)
-! JVS(93) = Jac_FULL(31,28)
-  jvs(93) = 2* b(2)
-! JVS(94) = Jac_FULL(31,29)
-  jvs(94) = 0
-! JVS(95) = Jac_FULL(31,30)
-  jvs(95) = - b(12)
-! JVS(96) = Jac_FULL(31,31)
-  jvs(96) = - b(7) - b(13) - b(15) - b(19)
-! JVS(97) = Jac_FULL(31,32)
-  jvs(97) = b(10)
-! JVS(98) = Jac_FULL(31,33)
-  jvs(98) = b(11)
-! JVS(99) = Jac_FULL(32,28)
-  jvs(99) = - b(4)
-! JVS(100) = Jac_FULL(32,29)
-  jvs(100) = - b(8)
-! JVS(101) = Jac_FULL(32,30)
-  jvs(101) = b(1)
-! JVS(102) = Jac_FULL(32,31)
-  jvs(102) = 0
-! JVS(103) = Jac_FULL(32,32)
-  jvs(103) = - b(5) - b(9) - b(10)
-! JVS(104) = Jac_FULL(32,33)
-  jvs(104) = - b(11)
-! JVS(105) = Jac_FULL(33,23)
-  jvs(105) = b(14)
-! JVS(106) = Jac_FULL(33,29)
-  jvs(106) = b(8)
-! JVS(107) = Jac_FULL(33,31)
-  jvs(107) = b(15)
-! JVS(108) = Jac_FULL(33,32)
-  jvs(108) = b(9) - b(10)
-! JVS(109) = Jac_FULL(33,33)
-  jvs(109) = - b(11)
+  jvs(58) = - b(40)
+! JVS(59) = Jac_FULL(24,49)
+  jvs(59) = - b(41)
+! JVS(60) = Jac_FULL(25,25)
+  jvs(60) = 0
+! JVS(61) = Jac_FULL(25,26)
+  jvs(61) = b(42)
+! JVS(62) = Jac_FULL(25,49)
+  jvs(62) = b(43)
+! JVS(63) = Jac_FULL(26,26)
+  jvs(63) = - b(42)
+! JVS(64) = Jac_FULL(26,27)
+  jvs(64) = b(34)
+! JVS(65) = Jac_FULL(26,49)
+  jvs(65) = - b(43)
+! JVS(66) = Jac_FULL(26,50)
+  jvs(66) = b(35)
+! JVS(67) = Jac_FULL(27,27)
+  jvs(67) = - b(34)
+! JVS(68) = Jac_FULL(27,28)
+  jvs(68) = b(32)
+! JVS(69) = Jac_FULL(27,49)
+  jvs(69) = b(33)
+! JVS(70) = Jac_FULL(27,50)
+  jvs(70) = - b(35)
+! JVS(71) = Jac_FULL(28,28)
+  jvs(71) = - b(32)
+! JVS(72) = Jac_FULL(28,49)
+  jvs(72) = - b(33)
+! JVS(73) = Jac_FULL(29,29)
+  jvs(73) = 0
+! JVS(74) = Jac_FULL(29,41)
+  jvs(74) = b(74)
+! JVS(75) = Jac_FULL(29,49)
+  jvs(75) = b(75)
+! JVS(76) = Jac_FULL(30,30)
+  jvs(76) = 0
+! JVS(77) = Jac_FULL(30,31)
+  jvs(77) = b(76)
+! JVS(78) = Jac_FULL(30,49)
+  jvs(78) = b(77)
+! JVS(79) = Jac_FULL(31,31)
+  jvs(79) = - b(76)
+! JVS(80) = Jac_FULL(31,49)
+  jvs(80) = - b(77)
+! JVS(81) = Jac_FULL(32,32)
+  jvs(81) = 0
+! JVS(82) = Jac_FULL(32,33)
+  jvs(82) = b(78)
+! JVS(83) = Jac_FULL(32,49)
+  jvs(83) = b(79)
+! JVS(84) = Jac_FULL(33,33)
+  jvs(84) = - b(78)
+! JVS(85) = Jac_FULL(33,34)
+  jvs(85) = b(70)
+! JVS(86) = Jac_FULL(33,49)
+  jvs(86) = - b(79)
+! JVS(87) = Jac_FULL(33,50)
+  jvs(87) = b(71)
+! JVS(88) = Jac_FULL(34,34)
+  jvs(88) = - b(70)
+! JVS(89) = Jac_FULL(34,35)
+  jvs(89) = b(68)
+! JVS(90) = Jac_FULL(34,49)
+  jvs(90) = b(69)
+! JVS(91) = Jac_FULL(34,50)
+  jvs(91) = - b(71)
+! JVS(92) = Jac_FULL(35,35)
+  jvs(92) = - b(68)
+! JVS(93) = Jac_FULL(35,49)
+  jvs(93) = - b(69)
+! JVS(94) = Jac_FULL(36,36)
+  jvs(94) = - b(14)
+! JVS(95) = Jac_FULL(36,49)
+  jvs(95) = - b(15)
+! JVS(96) = Jac_FULL(37,37)
+  jvs(96) = - b(6)
+! JVS(97) = Jac_FULL(37,49)
+  jvs(97) = - b(7)
+! JVS(98) = Jac_FULL(38,38)
+  jvs(98) = - b(27)
+! JVS(99) = Jac_FULL(38,44)
+  jvs(99) = b(23) + b(25)
+! JVS(100) = Jac_FULL(38,46)
+  jvs(100) = b(24)
+! JVS(101) = Jac_FULL(38,47)
+  jvs(101) = b(26)
+! JVS(102) = Jac_FULL(39,39)
+  jvs(102) = - b(18)
+! JVS(103) = Jac_FULL(39,46)
+  jvs(103) = b(8)
+! JVS(104) = Jac_FULL(39,49)
+  jvs(104) = - b(19)
+! JVS(105) = Jac_FULL(39,50)
+  jvs(105) = b(9)
+! JVS(106) = Jac_FULL(40,40)
+  jvs(106) = - b(63)
+! JVS(107) = Jac_FULL(40,42)
+  jvs(107) = b(59) + b(61)
+! JVS(108) = Jac_FULL(40,46)
+  jvs(108) = b(60)
+! JVS(109) = Jac_FULL(40,47)
+  jvs(109) = b(62)
+! JVS(110) = Jac_FULL(41,41)
+  jvs(110) = - b(58) - b(74)
+! JVS(111) = Jac_FULL(41,42)
+  jvs(111) = b(56)
+! JVS(112) = Jac_FULL(41,45)
+  jvs(112) = b(57)
+! JVS(113) = Jac_FULL(41,49)
+  jvs(113) = - b(75)
+! JVS(114) = Jac_FULL(42,40)
+  jvs(114) = b(63)
+! JVS(115) = Jac_FULL(42,41)
+  jvs(115) = b(58)
+! JVS(116) = Jac_FULL(42,42)
+  jvs(116) = - b(56) - b(59) - b(61)
+! JVS(117) = Jac_FULL(42,45)
+  jvs(117) = - b(57)
+! JVS(118) = Jac_FULL(42,46)
+  jvs(118) = - b(60)
+! JVS(119) = Jac_FULL(42,47)
+  jvs(119) = - b(62)
+! JVS(120) = Jac_FULL(42,49)
+  jvs(120) = 0
+! JVS(121) = Jac_FULL(43,43)
+  jvs(121) = - b(22) - b(38)
+! JVS(122) = Jac_FULL(43,44)
+  jvs(122) = b(20)
+! JVS(123) = Jac_FULL(43,45)
+  jvs(123) = b(21)
+! JVS(124) = Jac_FULL(43,49)
+  jvs(124) = - b(39)
+! JVS(125) = Jac_FULL(44,38)
+  jvs(125) = b(27)
+! JVS(126) = Jac_FULL(44,43)
+  jvs(126) = b(22)
+! JVS(127) = Jac_FULL(44,44)
+  jvs(127) = - b(20) - b(23) - b(25)
+! JVS(128) = Jac_FULL(44,45)
+  jvs(128) = - b(21)
+! JVS(129) = Jac_FULL(44,46)
+  jvs(129) = - b(24)
+! JVS(130) = Jac_FULL(44,47)
+  jvs(130) = - b(26)
+! JVS(131) = Jac_FULL(44,49)
+  jvs(131) = 0
+! JVS(132) = Jac_FULL(45,45)
+  jvs(132) = - b(2) - b(4)
+! JVS(133) = Jac_FULL(45,48)
+  jvs(133) = b(1)
+! JVS(134) = Jac_FULL(45,50)
+  jvs(134) = - b(5)
+! JVS(135) = Jac_FULL(46,37)
+  jvs(135) = b(6)
+! JVS(136) = Jac_FULL(46,46)
+  jvs(136) = - b(8)
+! JVS(137) = Jac_FULL(46,49)
+  jvs(137) = b(7)
+! JVS(138) = Jac_FULL(46,50)
+  jvs(138) = - b(9)
+! JVS(139) = Jac_FULL(47,36)
+  jvs(139) = b(14)
+! JVS(140) = Jac_FULL(47,46)
+  jvs(140) = b(8)
+! JVS(141) = Jac_FULL(47,47)
+  jvs(141) = - b(10)
+! JVS(142) = Jac_FULL(47,49)
+  jvs(142) = b(15)
+! JVS(143) = Jac_FULL(47,50)
+  jvs(143) = b(9) - b(11)
+! JVS(144) = Jac_FULL(48,45)
+  jvs(144) = b(4)
+! JVS(145) = Jac_FULL(48,46)
+  jvs(145) = b(8)
+! JVS(146) = Jac_FULL(48,47)
+  jvs(146) = b(10)
+! JVS(147) = Jac_FULL(48,48)
+  jvs(147) = - b(1) - b(12)
+! JVS(148) = Jac_FULL(48,49)
+  jvs(148) = - b(13)
+! JVS(149) = Jac_FULL(48,50)
+  jvs(149) = b(5) + b(9) + b(11)
+! JVS(150) = Jac_FULL(49,36)
+  jvs(150) = - b(14)
+! JVS(151) = Jac_FULL(49,37)
+  jvs(151) = - b(6)
+! JVS(152) = Jac_FULL(49,39)
+  jvs(152) = - b(18)
+! JVS(153) = Jac_FULL(49,45)
+  jvs(153) = 2* b(2)
+! JVS(154) = Jac_FULL(49,46)
+  jvs(154) = 0
+! JVS(155) = Jac_FULL(49,47)
+  jvs(155) = b(10)
+! JVS(156) = Jac_FULL(49,48)
+  jvs(156) = - b(12)
+! JVS(157) = Jac_FULL(49,49)
+  jvs(157) = - b(7) - b(13) - b(15) - b(19)
+! JVS(158) = Jac_FULL(49,50)
+  jvs(158) = b(11)
+! JVS(159) = Jac_FULL(50,45)
+  jvs(159) = - b(4)
+! JVS(160) = Jac_FULL(50,46)
+  jvs(160) = - b(8)
+! JVS(161) = Jac_FULL(50,47)
+  jvs(161) = - b(10)
+! JVS(162) = Jac_FULL(50,48)
+  jvs(162) = b(1)
+! JVS(163) = Jac_FULL(50,49)
+  jvs(163) = 0
+! JVS(164) = Jac_FULL(50,50)
+  jvs(164) = - b(5) - b(9) - b(11)
       
 END SUBROUTINE jac_sp
  
@@ -1368,6 +1651,26 @@ SUBROUTINE update_rconst()
   rconst(31) = (1.0_wp)
   rconst(32) = (1.0_wp)
   rconst(33) = (1.0_wp)
+  rconst(34) = (arr2(1.80e-12_wp , 1370.0_wp , temp))
+  rconst(35) = (phot(j_no2))
+  rconst(36) = (arr2(4.20e-12_wp , -180.0_wp , temp))
+  rconst(37) = (arr2(3.70e-12_wp , -240.0_wp , temp))
+  rconst(38) = (phot(j_no2))
+  rconst(39) = (2.0_wp * 2.2e-10_wp * phot(j_o31d) / (arr2(1.9e+8_wp , -390.0_wp , temp)))
+  rconst(40) = (arr2(1.80e-12_wp , 1370.0_wp , temp))
+  rconst(41) = (arr2(2.00e-11_wp , 500.0_wp , temp))
+  rconst(42) = (arr2(4.20e-12_wp , -180.0_wp , temp))
+  rconst(43) = (arr2(3.70e-12_wp , -240.0_wp , temp))
+  rconst(44) = (arr2(1.15e-11_wp , 0.0_wp , temp))
+  rconst(45) = (arr2(1.0e-12_wp , 0.0_wp , temp))
+  rconst(46) = (arr2(1.0e-11_wp , 0.0_wp , temp))
+  rconst(47) = (arr2(2.00e-11_wp , 500.0_wp , temp))
+  rconst(48) = (arr2(1.15e-11_wp , 0.0_wp , temp))
+  rconst(49) = (arr2(1.0e-12_wp , 0.0_wp , temp))
+  rconst(50) = (1.0_wp)
+  rconst(51) = (1.0_wp)
+  rconst(52) = (1.0_wp)
+  rconst(53) = (1.0_wp)
       
 END SUBROUTINE update_rconst
  
@@ -2831,53 +3134,77 @@ END SUBROUTINE jactemplate
 !   i = 25
 !   i = 26
 !   i = 27
-    jvs(70) = (jvs(70)) / jvs(62) 
-    jvs(71) = (jvs(71)) / jvs(66) 
-    jvs(72) = jvs(72) - jvs(63) * jvs(70) - jvs(67) * jvs(71)
-    jvs(73) = jvs(73) - jvs(64) * jvs(70)
-    jvs(74) = jvs(74) - jvs(68) * jvs(71)
-    jvs(75) = jvs(75) - jvs(65) * jvs(70)
-    jvs(76) = jvs(76) - jvs(69) * jvs(71)
 !   i = 28
 !   i = 29
-    jvs(80) = (jvs(80)) / jvs(54) 
-    jvs(82) = jvs(82) - jvs(55) * jvs(80)
 !   i = 30
-    jvs(84) = (jvs(84)) / jvs(77) 
-    jvs(85) = (jvs(85)) / jvs(81) 
-    jvs(86) = jvs(86) - jvs(78) * jvs(84)
-    jvs(87) = jvs(87) - jvs(82) * jvs(85)
-    jvs(88) = jvs(88) - jvs(79) * jvs(84) - jvs(83) * jvs(85)
 !   i = 31
-    jvs(90) = (jvs(90)) / jvs(54) 
-    jvs(91) = (jvs(91)) / jvs(56) 
-    jvs(92) = (jvs(92)) / jvs(58) 
-    jvs(93) = (jvs(93)) / jvs(77) 
-    a = 0.0; a = a  - jvs(59) * jvs(92)
-    jvs(94) = (jvs(94) + a) / jvs(81) 
-    a = 0.0; a = a  - jvs(78) * jvs(93)
-    jvs(95) = (jvs(95) + a) / jvs(86) 
-    jvs(96) = jvs(96) - jvs(55) * jvs(90) - jvs(57) * jvs(91) - jvs(60) * jvs(92) - jvs(82) * jvs(94)&
-          - jvs(87) * jvs(95)
-    jvs(97) = jvs(97) - jvs(61) * jvs(92) - jvs(79) * jvs(93) - jvs(83) * jvs(94) - jvs(88) * jvs(95)
-    jvs(98) = jvs(98) - jvs(89) * jvs(95)
 !   i = 32
-    jvs(99) = (jvs(99)) / jvs(77) 
-    jvs(100) = (jvs(100)) / jvs(81) 
-    a = 0.0; a = a  - jvs(78) * jvs(99)
-    jvs(101) = (jvs(101) + a) / jvs(86) 
-    a = 0.0; a = a  - jvs(82) * jvs(100) - jvs(87) * jvs(101)
-    jvs(102) = (jvs(102) + a) / jvs(96) 
-    jvs(103) = jvs(103) - jvs(79) * jvs(99) - jvs(83) * jvs(100) - jvs(88) * jvs(101) - jvs(97) * jvs(102)
-    jvs(104) = jvs(104) - jvs(89) * jvs(101) - jvs(98) * jvs(102)
 !   i = 33
-    jvs(105) = (jvs(105)) / jvs(56) 
-    jvs(106) = (jvs(106)) / jvs(81) 
-    a = 0.0; a = a  - jvs(57) * jvs(105) - jvs(82) * jvs(106)
-    jvs(107) = (jvs(107) + a) / jvs(96) 
-    a = 0.0; a = a  - jvs(83) * jvs(106) - jvs(97) * jvs(107)
-    jvs(108) = (jvs(108) + a) / jvs(103) 
-    jvs(109) = jvs(109) - jvs(98) * jvs(107) - jvs(104) * jvs(108)
+!   i = 34
+!   i = 35
+!   i = 36
+!   i = 37
+!   i = 38
+!   i = 39
+!   i = 40
+!   i = 41
+!   i = 42
+    jvs(114) = (jvs(114)) / jvs(106) 
+    jvs(115) = (jvs(115)) / jvs(110) 
+    jvs(116) = jvs(116) - jvs(107) * jvs(114) - jvs(111) * jvs(115)
+    jvs(117) = jvs(117) - jvs(112) * jvs(115)
+    jvs(118) = jvs(118) - jvs(108) * jvs(114)
+    jvs(119) = jvs(119) - jvs(109) * jvs(114)
+    jvs(120) = jvs(120) - jvs(113) * jvs(115)
+!   i = 43
+!   i = 44
+    jvs(125) = (jvs(125)) / jvs(98) 
+    jvs(126) = (jvs(126)) / jvs(121) 
+    jvs(127) = jvs(127) - jvs(99) * jvs(125) - jvs(122) * jvs(126)
+    jvs(128) = jvs(128) - jvs(123) * jvs(126)
+    jvs(129) = jvs(129) - jvs(100) * jvs(125)
+    jvs(130) = jvs(130) - jvs(101) * jvs(125)
+    jvs(131) = jvs(131) - jvs(124) * jvs(126)
+!   i = 45
+!   i = 46
+    jvs(135) = (jvs(135)) / jvs(96) 
+    jvs(137) = jvs(137) - jvs(97) * jvs(135)
+!   i = 47
+    jvs(139) = (jvs(139)) / jvs(94) 
+    jvs(140) = (jvs(140)) / jvs(136) 
+    jvs(142) = jvs(142) - jvs(95) * jvs(139) - jvs(137) * jvs(140)
+    jvs(143) = jvs(143) - jvs(138) * jvs(140)
+!   i = 48
+    jvs(144) = (jvs(144)) / jvs(132) 
+    jvs(145) = (jvs(145)) / jvs(136) 
+    jvs(146) = (jvs(146)) / jvs(141) 
+    jvs(147) = jvs(147) - jvs(133) * jvs(144)
+    jvs(148) = jvs(148) - jvs(137) * jvs(145) - jvs(142) * jvs(146)
+    jvs(149) = jvs(149) - jvs(134) * jvs(144) - jvs(138) * jvs(145) - jvs(143) * jvs(146)
+!   i = 49
+    jvs(150) = (jvs(150)) / jvs(94) 
+    jvs(151) = (jvs(151)) / jvs(96) 
+    jvs(152) = (jvs(152)) / jvs(102) 
+    jvs(153) = (jvs(153)) / jvs(132) 
+    a = 0.0; a = a  - jvs(103) * jvs(152)
+    jvs(154) = (jvs(154) + a) / jvs(136) 
+    jvs(155) = (jvs(155)) / jvs(141) 
+    a = 0.0; a = a  - jvs(133) * jvs(153)
+    jvs(156) = (jvs(156) + a) / jvs(147) 
+    jvs(157) = jvs(157) - jvs(95) * jvs(150) - jvs(97) * jvs(151) - jvs(104) * jvs(152) - jvs(137) * jvs(154)&
+          - jvs(142) * jvs(155) - jvs(148) * jvs(156)
+    jvs(158) = jvs(158) - jvs(105) * jvs(152) - jvs(134) * jvs(153) - jvs(138) * jvs(154) - jvs(143) * jvs(155)&
+          - jvs(149) * jvs(156)
+!   i = 50
+    jvs(159) = (jvs(159)) / jvs(132) 
+    jvs(160) = (jvs(160)) / jvs(136) 
+    jvs(161) = (jvs(161)) / jvs(141) 
+    a = 0.0; a = a  - jvs(133) * jvs(159)
+    jvs(162) = (jvs(162) + a) / jvs(147) 
+    a = 0.0; a = a  - jvs(137) * jvs(160) - jvs(142) * jvs(161) - jvs(148) * jvs(162)
+    jvs(163) = (jvs(163) + a) / jvs(157) 
+    jvs(164) = jvs(164) - jvs(134) * jvs(159) - jvs(138) * jvs(160) - jvs(143) * jvs(161) - jvs(149) * jvs(162)&
+          - jvs(158) * jvs(163)
     RETURN                                                            
                                                                       
   END SUBROUTINE kppdecomp                                            

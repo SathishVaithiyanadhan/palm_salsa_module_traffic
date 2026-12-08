@@ -2,7 +2,7 @@
 Current revision
 ----------------
  20180903 Added SALSA variables               monakurppa
- 20260826 Created traffic tagging, H2SO4 equation, OCSV formation  Sathish
+  20260429  Added traffic varaibles  Sathish
 Former revisions
 ----------------
  $Id: smog.spc 2459 2017-09-13 14:10:33Z forkel $
@@ -63,6 +63,27 @@ Former revisions
     OCNV_tra = ignore ;     {traffic-tagged non-volatile OC}
     OCSV_tra = ignore ;     {traffic-tagged semi-volatile OC}
     
+   // =====  NON-TAILPIPE (TYRE / BRAKE / ROAD WEAR) TAGGED SPECIES =====
+   //  Full mirror of the traffic (_tra) block; driven by the REAL (untagged) oxidants.
+   //  If no non-tailpipe gases are emitted, all of these simply stay at zero.
+    O3_tire    = 3O ;          {non-tailpipe-tagged ozone (Ox)}
+    NO_tire    = N + O ;       {non-tailpipe-tagged nitric oxide (NOy)}
+    NO2_tire   = N + 2O ;      {non-tailpipe-tagged NO2 (NOy, null-cycle reservoir)}
+    NO2_x_tire = N + 2O ;      {non-tailpipe-tagged NO2 (Ox, net production -> O3_tire)}
+    OH_tire    = O + H ;       {non-tailpipe-tagged OH (diagnostic tracer)}
+    HO2_tire   = H + 2O ;      {non-tailpipe-tagged perhydroxyl radical (chain)}
+    RH_tire    = ignore ;      {non-tailpipe-tagged alkanes}
+    RO2_tire   = ignore ;      {non-tailpipe-tagged alkyl peroxy radical}
+    RCHO_tire  = ignore ;      {non-tailpipe-tagged carbonyl}
+    HNO3_tire  = H + N + 3O ;  {non-tailpipe-tagged nitric acid}
+    H2SO4_tire = 2H + S + 4O ; {non-tailpipe-tagged sulfuric acid}
+    SO2_tire   = S + 2O ;      {non-tailpipe-tagged sulfur dioxide}
+    NH3_tire   = 3H + N ;      {non-tailpipe-tagged ammonia}
+    OCNV_tire  = ignore ;      {non-tailpipe-tagged non-volatile OC}
+    OCSV_tire  = ignore ;      {non-tailpipe-tagged semi-volatile OC}
+    PM10_tire  = ignore ;      {non-tailpipe-tagged PM10 - passive tracer}
+    PM25_tire  = ignore ;      {non-tailpipe-tagged PM2.5 - passive tracer}
+
    // =====  PASSIVE PARTICULATE MATTER =====
     PM10     = ignore ;     {PM10 - particulate matter < 10 microns, passive tracer}
     PM25     = ignore ;     {PM2.5 - particulate matter < 2.5 microns, passive tracer}

@@ -249,7 +249,9 @@
 !-- Loop over all variables to be written.
     ivar = 1
 
-    DO  WHILE ( domask(mid,av,ivar)(1:1) /= ' ' )
+    DO  WHILE ( ivar <= SIZE( domask, DIM=3 ) )
+
+       IF ( domask(mid,av,ivar)(1:1) == ' ' )  EXIT
 !
 !--    Reallocate local_pf on PE 0 since its shape changes during collection of data on PE0.
        IF ( netcdf_data_format < 5  .AND.  myid == 0  .AND.  ivar > 1 )  THEN
