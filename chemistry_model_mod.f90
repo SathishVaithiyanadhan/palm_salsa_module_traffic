@@ -7792,14 +7792,17 @@
 !--   grass  arabl crops conif decid  water  urba  othr  desr  ice   sav  trf   wai  med   sem
 !
 !-- local
+    LOGICAL, SAVE ::  rs_denom_warned = .FALSE.   !< degenerate-divisor warning issued
     REAL(wp) ::  diff_part
     REAL(wp) ::  ebrown
     REAL(wp) ::  eimpac
     REAL(wp) ::  einterc
     REAL(wp) ::  kinvisc
     REAL(wp) ::  reffic
+    REAL(wp) ::  rs_denom
     REAL(wp) ::  schmidt
     REAL(wp) ::  stokes
+    REAL(wp) ::  vd_denom
 !
 !-- Kinetic viscosity & diffusivity
     kinvisc = viscos1 / dens1    !< only needed at surface
@@ -7821,11 +7824,11 @@
     ELSE IF ( luc == ilu_other  .OR.  luc == ilu_desert )  THEN     !<tundra of desert
        stokes = vs1 * ustar**2 / ( grav * kinvisc )
        einterc = 0.0_wp
-       reffic = EXP( - stokes**0.5_wp )
+       reffic = EXP( - MAX( stokes, 0.0_wp )**0.5_wp )
     ELSE
        stokes = vs1 * ustar / ( grav * a_lu(luc) * 1.0E-3_wp )
        einterc = 0.5_wp * ( partsize / ( a_lu(luc) * 1.0E-3_wp ) )**2
-       reffic = EXP( - stokes**0.5_wp )
+       reffic = EXP( - MAX( stokes, 0.0_wp )**0.5_wp )
     END IF
 !
 !-- When surface is wet all particles do not rebound:
@@ -7835,7 +7838,26 @@
     eimpac = ( stokes / ( alfa_lu(luc) + stokes ) )**2
 !
 !-- Sedimentation resistance:
-    rs = 1.0_wp / ( epsilon0 * MAX( 1.0E-5_wp, ustar ) * ( ebrown + eimpac + einterc ) * reffic )
+!-- Guard against a non-positive divisor: at a degenerate surface element the
+!-- collection terms and/or the sticking efficiency can vanish (or underflow),
+!-- so that the divisor becomes zero and the run aborts with a floating point
+!-- exception. The physical limit of vanishing collection is an infinite
+!-- surface resistance, i.e. no deposition apart from gravitational settling
+!-- (vd = vs1). The guard is only entered if the divisor is not positive, i.e.
+!-- the results for all regular surface elements remain unchanged.
+    rs_denom = epsilon0 * MAX( 1.0E-5_wp, ustar ) * ( ebrown + eimpac + einterc ) * reffic
+    IF ( rs_denom > 1.0E-30_wp )  THEN
+       rs = 1.0_wp / rs_denom
+    ELSE
+       rs = 1.0E30_wp
+       IF ( .NOT. rs_denom_warned )  THEN
+          rs_denom_warned = .TRUE.
+          WRITE (message_string, *) 'drydepo_aero_zhang_vd: non-positive divisor:', &
+                                    rs_denom, ebrown, eimpac, einterc, reffic, ustar, &
+                                    tsurf, vs1, luc, nwet
+          CALL message( 'drydepo_aero_zhang_vd', 'CHM9999', 0, 1, -1, 6, 0 )
+       ENDIF
+    ENDIF
 
 !-- Deposition velocity according to Seinfeld and Pandis (2006; eq 19.7):
 !--
@@ -7845,7 +7867,12 @@
 !--
 !-- where: Rs = Rb (in Seinfeld and Pandis, 2006)
 
-    vd = 1.0_wp / ( ftop_lu + rs + ftop_lu * rs * vs1) + vs1
+    vd_denom = ftop_lu + rs + ftop_lu * rs * vs1
+    IF ( vd_denom > 0.0_wp )  THEN
+       vd = 1.0_wp / vd_denom + vs1
+    ELSE
+       vd = vs1
+    ENDIF
 
 
  END SUBROUTINE drydepo_aero_zhang_vd

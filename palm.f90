@@ -28,6 +28,12 @@
 
     USE arrays_3d
 
+    USE control_parameters,                                                     &
+        ONLY:  domask_at_begin, masks
+
+    USE module_interface,                                                       &
+        ONLY:  module_interface_init_output
+
     USE control_parameters,                                                                        &
         ONLY:  coupling_char,                                                                      &
                debug_output,                                                                       &
@@ -123,6 +129,8 @@
 
 !
 !-- Local variables
+    INTEGER(iwp)      ::  mid             !< mask index
+    EXTERNAL  data_output_mask            !< plain external subroutine (no module)
     CHARACTER(LEN=10) ::  time_to_string  !< function to transform time from real to character string
 
     INTEGER(iwp)             ::  i               !< loop counter for blocked I/O
@@ -334,6 +342,15 @@
        CALL doq_calculate    !TODO, will be called twice
 
        CALL data_output_3d( 0 )
+    ENDIF
+!
+!-- Output of masked data at the beginning of the simulation (t = 0).
+!-- Controlled by the namelist parameter domask_at_begin.
+    IF ( domask_at_begin )  THEN
+       CALL doq_calculate
+       DO  mid = 1, masks
+          CALL data_output_mask( 0, mid )
+       ENDDO
     ENDIF
 !
 !-- Integration of the model equations using timestep-scheme

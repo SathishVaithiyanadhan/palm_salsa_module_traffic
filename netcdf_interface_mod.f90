@@ -465,7 +465,7 @@
     CHARACTER (LEN=80)                   ::  time_average_text     !<
     CHARACTER (LEN=date_time_str_len+14) ::  time_unit             !< unit of the time coordinate
     CHARACTER (LEN=varnamelength)        ::  trimvar               !< TRIM of output-variable string
-    CHARACTER (LEN=4000)                 ::  var_list              !<
+    CHARACTER (LEN=20000)                ::  var_list              !<
 
     CHARACTER (LEN=100), DIMENSION(1:crmax) ::  cross_profiles_adj   !<
     CHARACTER (LEN=100), DIMENSION(1:crmax) ::  cross_profiles_char  !<
