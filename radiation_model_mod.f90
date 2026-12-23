@@ -13092,14 +13092,41 @@
     ENDDO
 !
 !-- Check if loop was done correctly TODO: is it always true, can it be removed now?
+!-- USER_CODE FIX (vaithisa, 2026-12-23): this check used to write only to the
+!-- debug file. It is now a hard check, because a failed merge leaves the
+!-- aggregation indices in an inconsistent state and the subsequent exchange
+!-- then runs with wrong counts (heap corruption).
     IF ( ( q /= ( i+j+k-2 ) )  .OR.  ( i-1 /= nsvfl )  .OR.  ( j-1 /= nmrtf )  .OR.                &
          ( k-1 /= ncsfl ) )                                                                        &
     THEN
-       IF ( debug_output )  THEN
-          WRITE( 9, * ) 'Error in RTM MPI_ALLTOALL indexing', q, i, j, k, nsvfl, nmrtf, ncsfl
-       ENDIF
+       WRITE( message_string, * ) 'RTM aggregation failed: merged ', q, ' entries, but ',          &
+                                  'i/j/k = ', i-1, j-1, k-1, ' (nsvfl/nmrtf/ncsfl = ',             &
+                                  nsvfl, nmrtf, ncsfl, ')'
+       CALL message( 'radiation_interactions', 'RAD0239', 1, 2, 0, 6, 0 )
     ENDIF
     nrecv_radx = index_id
+!
+!-- USER_CODE FIX (vaithisa, 2026-12-23): aggregated indices are used as array
+!-- subscripts further down ( surfinl( isurfsrc ), radx_send_surfinl( isurfsrc ) ).
+!-- An index 0 - which the merge produces when the first entry has no valid
+!-- target - would write one element in front of a heap array. Check them here.
+    IF ( nsvfl > 0 )  THEN
+       IF ( MINVAL( svfsurf(2,1:nsvfl) ) < 1  .OR.  MAXVAL( svfsurf(2,1:nsvfl) ) > nrecv_radx )  THEN
+          WRITE( message_string, * ) 'invalid svf aggregation index: min/max = ',                 &
+                                     MINVAL( svfsurf(2,1:nsvfl) ), MAXVAL( svfsurf(2,1:nsvfl) ),  &
+                                     ', nrecv_radx = ', nrecv_radx
+          CALL message( 'radiation_interactions', 'RAD0239', 1, 2, 0, 6, 0 )
+       ENDIF
+    ENDIF
+    IF ( nmrtf > 0 )  THEN
+       IF ( MINVAL( mrtfsurf(2,1:nmrtf) ) < 1  .OR.                                               &
+            MAXVAL( mrtfsurf(2,1:nmrtf) ) > nrecv_radx )  THEN
+          WRITE( message_string, * ) 'invalid mrt aggregation index: min/max = ',                  &
+                                     MINVAL( mrtfsurf(2,1:nmrtf) ), MAXVAL( mrtfsurf(2,1:nmrtf) ),&
+                                     ', nrecv_radx = ', nrecv_radx
+          CALL message( 'radiation_interactions', 'RAD0239', 1, 2, 0, 6, 0 )
+       ENDIF
+    ENDIF
 !
 !-- Move values from temp to original one
     ALLOCATE( isurf_recv_radx(nrecv_radx) )
@@ -13111,38 +13138,69 @@
     ALLOCATE( np_send_radx(0:numprocs-1), disp_send_radx(0:numprocs) )
 !
 !-- Assessing proc id to each surf in aggregated list
+!-- USER_CODE FIX (vaithisa, 2026-12-23): the search loop below used to advance
+!-- proc_id up to numprocs and then index np_revc_radx( proc_id ), which is
+!-- declared (0:numprocs-1), and surfstart( proc_id+1 ), which is declared
+!-- (0:numprocs). As soon as one surface of the aggregated list did not fall into
+!-- any subdomain interval, proc_id ran past its bounds and one element was
+!-- written beyond the end of a heap array -> heap corruption, which the C
+!-- runtime only reports much later ("free(): invalid next size") inside
+!-- MPI_Alltoallv (observed in fast_Salsa_tra_NAN.24865 at 512 PEs).
+!-- The search is now bounded, has a complete-scan fallback and raises a clear
+!-- message instead of corrupting memory.
     proc_id = 0
     np_revc_radx = 0
 !
 !-- Can not be parallelized by OMP
     DO  i = 1, nrecv_radx
-        IF ( ( isurf_recv_radx(i) > surfstart(proc_id) )  .AND.                                    &
-           ( isurf_recv_radx(i) <= surfstart(proc_id+1) ) )  THEN
 !
-!--        Surface is between proc_id and proc_id + 1
-           np_revc_radx(proc_id) = np_revc_radx(proc_id) + 1
-        ELSE
+!--    A valid global surface id is in the range 1..nsurf
+       IF ( isurf_recv_radx(i) < 1  .OR.  isurf_recv_radx(i) > nsurf )  THEN
+          WRITE( message_string, * ) 'invalid target surface id ',                            &
+                                     isurf_recv_radx(i), ' (valid: 1..', nsurf, ')'
+          CALL message( 'radiation_interactions', 'RAD0239', 1, 2, 0, 6, 0 )
+       ENDIF
 !
-!--        Surface is not in interval, find next processor that fits interval
-           proc_id = proc_id + 1
-           DO  j = proc_id, numprocs
-              IF ( ( isurf_recv_radx(i) > surfstart(proc_id) )  .AND.                              &
-                   ( isurf_recv_radx(i) <= surfstart(proc_id+1) ) )  THEN
+!--    Fast path: the aggregated list is sorted ascending, so the owner of the
+!--    surface is proc_id or a later PE.
+       IF ( .NOT. ( ( isurf_recv_radx(i) > surfstart(proc_id) )  .AND.                        &
+                     ( isurf_recv_radx(i) <= surfstart(proc_id+1) ) ) )  THEN
 !
-!--               Next interval was found
-                  np_revc_radx(proc_id) = np_revc_radx(proc_id) + 1
-                  EXIT
-               ENDIF
-               proc_id = proc_id + 1
-           ENDDO
-        ENDIF
+!--       Not in the current interval: scan all subdomains (bounded!)
+          proc_id = numprocs
+          DO  j = 0, numprocs-1
+             IF ( ( isurf_recv_radx(i) > surfstart(j) )  .AND.                                &
+                  ( isurf_recv_radx(i) <= surfstart(j+1) ) )  THEN
+                proc_id = j
+                EXIT
+             ENDIF
+          ENDDO
+       ENDIF
+!
+!--    A surface that belongs to no subdomain must not happen. Bail out with a
+!--    message instead of writing out of bounds.
+       IF ( proc_id >= numprocs )  THEN
+          WRITE( message_string, * ) 'surface id ', isurf_recv_radx(i),                        &
+                                     ' cannot be attributed to any PE (numprocs=',            &
+                                     numprocs, ')'
+          CALL message( 'radiation_interactions', 'RAD0239', 1, 2, 0, 6, 0 )
+       ENDIF
+!
+!--    Count surface for its owner
+       np_revc_radx(proc_id) = np_revc_radx(proc_id) + 1
     ENDDO
 !
 !-- Check if all surfaces were assigned to target processor
-    IF ( ( SUM( np_revc_radx ) /= nrecv_radx )  .AND.  debug_output )  THEN
-        WRITE( debug_string, * ) 'ERROR IN SUM( np_revc_radx ) /= nrecv_radx    ',                 &
-            'proc_id, numprocs, SUM( np_revc_radx ), nrecv_radx',                                  &
-             proc_id, numprocs, SUM( np_revc_radx ), nrecv_radx
+!-- (unconditional now - this used to be a debug_output-only silent check)
+    IF ( SUM( np_revc_radx ) /= nrecv_radx )  THEN
+        WRITE( message_string, * ) 'surface bookkeeping failed: SUM( np_revc_radx ) = ',        &
+                                   SUM( np_revc_radx ), ', nrecv_radx = ', nrecv_radx,          &
+                                   ', numprocs = ', numprocs
+        CALL message( 'radiation_interactions', 'RAD0239', 1, 2, 0, 6, 0 )
+    ENDIF
+    IF ( debug_output )  THEN
+        WRITE( debug_string, * ) 'RTM surface exchange: nrecv_radx = ', nrecv_radx,             &
+                                 ', nsurf = ', nsurf, ', numprocs = ', numprocs
         CALL debug_message( debug_string, 'info' )
     ENDIF
 !
@@ -13222,6 +13280,20 @@
        disp_sendbuf_radx(:) = disp_sendbuf_radx(:) + num_sendbuf_radx(:)
        disp_recvbuf_radx(:) = disp_recvbuf_radx(:) + num_recvbuf_radx(:)
     ENDDO
+!
+!-- USER_CODE FIX (vaithisa, 2026-12-23): verify unconditionally that every
+!-- surface index received from the other PEs really belongs to this PE. An
+!-- out-of-range index used to be used as array index further down
+!-- ( surfoutll( isurf_send_radx(i) - surf_start_id ) ), which corrupts the heap.
+    IF ( nsend_radx > 0 )  THEN
+       IF ( MINVAL( isurf_send_radx ) <= surfstart(myid)  .OR.                                 &
+            MAXVAL( isurf_send_radx ) >  surfstart(myid+1) )  THEN
+          WRITE( message_string, * ) 'received surface index out of local range: ',           &
+                                     MINVAL( isurf_send_radx ), MAXVAL( isurf_send_radx ),     &
+                                     ', mine = ', surfstart(myid)+1, ',', surfstart(myid+1)
+          CALL message( 'radiation_interactions', 'RAD0239', 1, 2, 0, 6, 0 )
+       ENDIF
+    ENDIF
 #endif
 
 #if defined( __parallel )
